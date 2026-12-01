@@ -6,7 +6,7 @@
 
 This fork of [NikonFirmwarePatch](https://github.com/XinmiaoZhao/NikonFirmwarePatch) adds photo features on top of upstream
 v0.5.0, mostly for long RAW pre-capture bursts (wildlife). The work is on branch `feature/raw-extras-menu`, and every
-version tested on the camera is tagged (`photo-tools-v11.0` to `photo-tools-v16.0`). Everything here was tested on one Z8
+version tested on the camera is tagged (`photo-tools-v11.0` to `photo-tools-v16.3`). Everything here was tested on one Z8
 by the author. It is experimental firmware: the warnings of the upstream [README](../README.md#english) apply. Firmware
 files are never distributed. You build them yourself from Nikon's own C3.11 package (see [Build](#build)).
 
@@ -22,8 +22,9 @@ files are never distributed. You build them yourself from Nikon's own C3.11 pack
 | C20 | C15 takes 20 photos per second, shown as C20 | Fork only (FX cadence is 33/67 ms) |
 | Release mode per photo shooting menu bank | With Extended menu banks On, each bank keeps its release mode, pre-release and post-release burst | PR #67 (release modes); pre-release part ready as a follow-up |
 | FX image area with DX lenses | Choose FX with a DX lens attached | #49; the maintainer will port it as a Custom Settings option, off by default |
-| Fast card writes (v13) | During pre-capture NEF writes: CFexpress slot rate limiter off, 512-byte packets, per-file flush deferred to the burst's last NEF | Fork only; proposed upstream |
+| Fast card writes (v13; CH v16.3) | During pre-capture NEF writes: CFexpress slot rate limiter off, 512-byte packets, per-file flush deferred to the burst's last NEF. From v16.3 also for every CH file (rate limiter off, 512-byte packets; the per-file flush stays) | Fork only; proposed upstream |
 | Continue when buffer full (v16) | When the buffer is full, a RAW burst goes on at the card's pace until the shutter is released (like CH) instead of stopping | Fork only |
+| Faster C30 DX sensor (v16.1) | During a C30 burst with the DX image area the sensor runs at 60 instead of 30 fps (twice the AF readings); photos stay at 30 per second | Fork only |
 | RAW extras menu (v12) | Photo shooting menu row 2: one switch for each feature above | Fork only |
 
 Details: [RAW pre-capture](raw-precapture.md#english), [release mode per bank](release-mode-banks.md#english),
@@ -44,6 +45,8 @@ RAW only, ProGrade CFexpress 4.0 512 GB card unless noted. Each line compares tw
 | Fixed N → Auto N | C60 DX HE★ | 214–266 frames | 542 frames |
 | Fixed N → Auto N | C60 DX HE | 394–519 frames | 664 frames |
 | Continue when buffer full Off → On (03.12.y2) | C30 FX HE★, SanDisk CFexpress 128 GB | 86 frames, stops at the full buffer | 316 frames in 20 s: 30 fps to the full buffer, then 13.4 photos/s until release |
+| Fast card writes Off → On in CH (03.12.f2) | CH 20 FX HE★ | 14.9 NEFs/s | 16.6–16.8 NEFs/s (+12 %), buffer never full |
+| Faster sensor (03.12.z2) | C30 DX | sensor 30 fps | sensor 60 fps, photos still 30 per second |
 
 #### Combined
 
@@ -72,6 +75,7 @@ throughout (485 frames in 16 s, ended by releasing the shutter).
 | `photo-tools-v14.5` | 03.12.e1 | `30ecac5` | Turbo RAW review follows Auto N |
 | `photo-tools-v15.0` | 03.12.e3 | `5d19d26` | Turbo RAW review after power off/on and with the button |
 | `photo-tools-v16.0` | 03.12.y3 | `0b46aaf` | Continue when buffer full |
+| `photo-tools-v16.3` | 03.12.f3 | `64312c0` | Faster C30 DX sensor (v16.1), Fast card writes in CH |
 
 ### Build
 
@@ -81,9 +85,9 @@ throughout (485 frames in 16 s, ended by releasing the shutter).
 3. `python tools/build_precapture_unit.py` compiles the pre-capture, RAW recording menu and `z8nvme` units, and checks each
    against the bytes pinned in `resources/compiled.json`. The pins come from Apple clang 21.0.0 (clang-2100.4.1.1); another
    compiler may produce different bytes, and the check then stops.
-4. `python patch.py Z_8_0311.bin --features still-photo-tools raw-precapture --version 03.12 --tag y3 --output build/v16`
-   gives v16: `Z_8_0312.bin` with SHA-256 `6249b5c1085759fd953a89291bdb1c591b4021ac59d3f6326d22d6e28c6d7bae`.
-5. `python verify.py Z_8_0311.bin build/v16/Z_8_0312.bin --features still-photo-tools raw-precapture --version 03.12 --tag y3`
+4. `python patch.py Z_8_0311.bin --features still-photo-tools raw-precapture --version 03.12 --tag f3 --output build/v16.3`
+   gives v16.3: `Z_8_0312.bin` with SHA-256 `a632772c4099e3bdba4c4caa87e03b45148dd87a6cfffb0a79a1662b100d752e`.
+5. `python verify.py Z_8_0311.bin build/v16.3/Z_8_0312.bin --features still-photo-tools raw-precapture --version 03.12 --tag f3`
 
 Version and tag are labels only (the camera shows them); the code is C3.11's.
 
@@ -109,7 +113,7 @@ Version and tag are labels only (the camera shows them); the code is C3.11's.
 
 本分支基于 [NikonFirmwarePatch](https://github.com/XinmiaoZhao/NikonFirmwarePatch) v0.5.0，增加了一些照片功能，主要用于长时间的
 RAW 预拍连拍（野生动物摄影）。代码位于分支 `feature/raw-extras-menu`，每个在相机上测试过的版本都有标签（`photo-tools-v11.0` 至
-`photo-tools-v16.0`）。所有内容都由作者在一台 Z8 上测试。这是实验固件，上游 [README](../README.md#简体中文) 中的风险说明同样适用。
+`photo-tools-v16.3`）。所有内容都由作者在一台 Z8 上测试。这是实验固件，上游 [README](../README.md#简体中文) 中的风险说明同样适用。
 不分发固件文件：请用尼康官方的 C3.11 固件包自行构建（见[构建](#构建)）。
 
 ### 功能
@@ -124,8 +128,9 @@ RAW 预拍连拍（野生动物摄影）。代码位于分支 `feature/raw-extra
 | C20 | C15 改为每秒 20 张并显示为 C20 | 仅本分支（FX 节奏为 33／67 毫秒） |
 | 释放模式随照片拍摄菜单库切换 | “扩展菜单库”开启时，每个菜单库保存自己的释放模式、预拍连拍与释放后连拍 | PR #67（释放模式）；预拍部分已准备好作为后续 PR |
 | DX 镜头使用 FX 影像区域 | 安装 DX 镜头时可选择 FX | #49；维护者将以“自定义设定”选项（默认关闭）移植 |
-| 存储卡快速写入（v13） | 预拍写入 NEF 期间：CFexpress 插槽限速关闭、512 字节数据包、每个文件的 Flush 推迟到连拍最后一个 NEF | 仅本分支；已向上游提议 |
+| 存储卡快速写入（v13；CH 为 v16.3） | 预拍写入 NEF 期间：CFexpress 插槽限速关闭、512 字节数据包、每个文件的 Flush 推迟到连拍最后一个 NEF。自 v16.3 起 CH 的每个文件也适用（限速关闭、512 字节数据包；每个文件的 Flush 保留） | 仅本分支；已向上游提议 |
 | 缓存满时继续拍摄（v16） | 缓存写满后，RAW 连拍按存储卡的写入速度持续到松开快门（与 CH 相同），而不是停止 | 仅本分支 |
+| 更快的 C30 DX 传感器（v16.1） | DX 影像区域的 C30 连拍期间传感器以每秒 60 帧运行（原为 30 帧，对焦读数加倍）；照片仍为每秒 30 张 | 仅本分支 |
 | RAW 附加功能菜单（v12） | 照片拍摄菜单第 2 行：上述每个功能一个开关 | 仅本分支 |
 
 详细说明：[RAW 预拍](raw-precapture.md)、[释放模式随菜单库切换](release-mode-banks.md)、[DX 镜头使用 FX 影像区域](dx-lens-fx.md)、
@@ -146,6 +151,8 @@ RAW 预拍连拍（野生动物摄影）。代码位于分支 `feature/raw-extra
 | 固定 N → 自动 N | C60 DX HE★ | 214–266 张 | 542 张 |
 | 固定 N → 自动 N | C60 DX HE | 394–519 张 | 664 张 |
 | 缓存满时继续拍摄 关 → 开（03.12.y2） | C30 FX HE★，SanDisk CFexpress 128 GB | 86 张，缓存写满即停止 | 20 秒 316 张：缓存写满前每秒 30 张，之后每秒 13.4 张直到松开快门 |
+| CH 的存储卡快速写入 关 → 开（03.12.f2） | CH 20 FX HE★ | 每秒 14.9 个 NEF | 每秒 16.6–16.8 个 NEF（+12%），缓存未写满 |
+| 更快的传感器（03.12.z2） | C30 DX | 传感器每秒 30 帧 | 传感器每秒 60 帧，照片仍为每秒 30 张 |
 
 #### 组合效果
 
@@ -173,6 +180,7 @@ RAW 预拍连拍（野生动物摄影）。代码位于分支 `feature/raw-extra
 | `photo-tools-v14.5` | 03.12.e1 | `30ecac5` | Turbo RAW 回放跟随自动 N |
 | `photo-tools-v15.0` | 03.12.e3 | `5d19d26` | Turbo RAW 回放在关机重开后及按钮回放时同样有效 |
 | `photo-tools-v16.0` | 03.12.y3 | `0b46aaf` | 缓存满时继续拍摄 |
+| `photo-tools-v16.3` | 03.12.f3 | `64312c0` | 更快的 C30 DX 传感器（v16.1）、CH 的存储卡快速写入 |
 
 ### 构建
 
@@ -181,9 +189,9 @@ RAW 预拍连拍（野生动物摄影）。代码位于分支 `feature/raw-extra
 2. 将分支 `feature/raw-extras-menu` 的文件覆盖到解压后的工具包。
 3. `python tools/build_precapture_unit.py` 编译预拍、RAW 记录菜单与 `z8nvme` 三个单元，并逐一与 `resources/compiled.json` 中固定的
    字节核对。这些字节由 Apple clang 21.0.0（clang-2100.4.1.1）生成；其他编译器可能生成不同的字节，此时核对会停止。
-4. `python patch.py Z_8_0311.bin --features still-photo-tools raw-precapture --version 03.12 --tag y3 --output build/v16`
-   生成 v16：`Z_8_0312.bin`，SHA-256 为 `6249b5c1085759fd953a89291bdb1c591b4021ac59d3f6326d22d6e28c6d7bae`。
-5. `python verify.py Z_8_0311.bin build/v16/Z_8_0312.bin --features still-photo-tools raw-precapture --version 03.12 --tag y3`
+4. `python patch.py Z_8_0311.bin --features still-photo-tools raw-precapture --version 03.12 --tag f3 --output build/v16.3`
+   生成 v16.3：`Z_8_0312.bin`，SHA-256 为 `a632772c4099e3bdba4c4caa87e03b45148dd87a6cfffb0a79a1662b100d752e`。
+5. `python verify.py Z_8_0311.bin build/v16.3/Z_8_0312.bin --features still-photo-tools raw-precapture --version 03.12 --tag f3`
 
 版本号与标签只是标识（相机会显示它们）；代码为 C3.11。
 
