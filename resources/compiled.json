@@ -2,8 +2,8 @@
   "schema": 1,
   "units": {
     "precapture": {
-      "bytes": 47776,
-      "sha256": "7a04a3870ffabc8016b8f534761ab6b4e723460065b337e88cf3a363830145c5",
+      "bytes": 48240,
+      "sha256": "69189214a811bacec0245db0a1192873b604d527a1de9b96f9d3838aaecb7258",
       "symbols": {
         "$x": {
           "va": "0x409f0040",
@@ -14,11 +14,11 @@
           "bytes": 1416
         },
         "e_shape": {
-          "va": "0x409f4a6c",
+          "va": "0x409f4bc8",
           "bytes": 320
         },
         "crc32": {
-          "va": "0x409f4bac",
+          "va": "0x409f4d08",
           "bytes": 48
         },
         "bound": {
@@ -38,263 +38,263 @@
           "bytes": 64
         },
         "aux_ok": {
-          "va": "0x409f4bdc",
+          "va": "0x409f4d38",
           "bytes": 124
         },
         "nef_estimate": {
-          "va": "0x409f2148",
+          "va": "0x409f21bc",
           "bytes": 132
         },
         "preview_job": {
-          "va": "0x409f2bc8",
+          "va": "0x409f2c3c",
           "bytes": 840
         },
         "gray_jpeg": {
-          "va": "0x409f4c58",
+          "va": "0x409f4db4",
           "bytes": 2524
         },
-        "nef_flags": {
-          "va": "0x409f56a8",
-          "bytes": 148
-        },
-        "dual_list": {
-          "va": "0x409f573c",
-          "bytes": 156
-        },
         "two_lists": {
-          "va": "0x409f5634",
+          "va": "0x409f5790",
           "bytes": 116
         },
+        "nef_flags": {
+          "va": "0x409f5804",
+          "bytes": 148
+        },
         "second": {
-          "va": "0x409f37e0",
+          "va": "0x409f393c",
           "bytes": 252
         },
+        "dual_list": {
+          "va": "0x409f5898",
+          "bytes": 156
+        },
         "take": {
-          "va": "0x409f38dc",
+          "va": "0x409f3a38",
           "bytes": 836
         },
         "prepare": {
-          "va": "0x409f57d8",
+          "va": "0x409f5934",
           "bytes": 2256
         },
         "flow": {
-          "va": "0x409f60a8",
+          "va": "0x409f6204",
           "bytes": 720
         },
         "rt_load": {
-          "va": "0x409f3ef0",
+          "va": "0x409f404c",
           "bytes": 552
         },
         "rt_find": {
-          "va": "0x409f4118",
+          "va": "0x409f4274",
           "bytes": 164
         },
         "rt_step": {
-          "va": "0x409f41bc",
+          "va": "0x409f4318",
           "bytes": 136
         },
         "review_end": {
-          "va": "0x409f4564",
+          "va": "0x409f46c0",
           "bytes": 228
         },
         "rt_plan": {
-          "va": "0x409f4648",
+          "va": "0x409f47a4",
           "bytes": 200
         },
         "review_preposition": {
-          "va": "0x409f4710",
+          "va": "0x409f486c",
           "bytes": 120
         },
         "crc_table": {
-          "va": "0x409fb3d8",
+          "va": "0x409fb5a8",
           "bytes": 1024
         },
         "gj_acl": {
-          "va": "0x409fb7d8",
+          "va": "0x409fb9a8",
           "bytes": 162
         },
         "gj_dc": {
-          "va": "0x409fb91c",
+          "va": "0x409fbaec",
           "bytes": 12
         },
         "gray_jpeg.cls": {
-          "va": "0x409fba40",
+          "va": "0x409fbc10",
           "bytes": 4
         },
         "gj_bits": {
-          "va": "0x409fb928",
+          "va": "0x409fbaf8",
           "bytes": 64
         },
         "gj_acc": {
-          "va": "0x409fb87a",
+          "va": "0x409fba4a",
           "bytes": 162
         },
         "preview_stream": {
-          "va": "0x409f6378",
+          "va": "0x409f64d4",
           "bytes": 368
         },
         "jpg_name": {
-          "va": "0x409f64e8",
+          "va": "0x409f6644",
           "bytes": 332
         },
         "build": {
-          "va": "0x409f6634",
+          "va": "0x409f6790",
           "bytes": 9460
         },
         "register_member": {
-          "va": "0x409f9e70",
+          "va": "0x409f9fcc",
           "bytes": 300
         },
         "stock_nef": {
-          "va": "0x409f9f9c",
+          "va": "0x409fa0f8",
           "bytes": 3168
         },
         "jpeg_cancelled": {
-          "va": "0x409fabfc",
+          "va": "0x409fad58",
           "bytes": 92
         },
         "xmp_ns": {
-          "va": "0x409fba50",
+          "va": "0x409fbc20",
           "bytes": 29
         },
         "find": {
-          "va": "0x409f8b28",
+          "va": "0x409f8c84",
           "bytes": 288
         },
         "ifd_count": {
-          "va": "0x409f8c48",
+          "va": "0x409f8da4",
           "bytes": 92
         },
         "nb": {
-          "va": "0x409f8ca4",
+          "va": "0x409f8e00",
           "bytes": 268
         },
         "crc16": {
-          "va": "0x409f8db0",
+          "va": "0x409f8f0c",
           "bytes": 160
         },
         "ni_tag": {
-          "va": "0x409fba70",
+          "va": "0x409fbc40",
           "bytes": 8
         },
         "stock_block": {
-          "va": "0x409f8f04",
+          "va": "0x409f9060",
           "bytes": 1016
         },
         "emit": {
-          "va": "0x409f92fc",
+          "va": "0x409f9458",
           "bytes": 1396
         },
         "curve": {
-          "va": "0x409f9870",
+          "va": "0x409f99cc",
           "bytes": 160
         },
         "put": {
-          "va": "0x409f8e50",
+          "va": "0x409f8fac",
           "bytes": 180
         },
         "skip0": {
-          "va": "0x409fb97a",
+          "va": "0x409fbb4a",
           "bytes": 28
         },
         "copy_entries": {
-          "va": "0x409f9910",
+          "va": "0x409f9a6c",
           "bytes": 468
         },
         "refbw": {
-          "va": "0x409fb996",
+          "va": "0x409fbb66",
           "bytes": 48
         },
         "tiffep": {
-          "va": "0x409fb9c6",
+          "va": "0x409fbb96",
           "bytes": 4
         },
         "rat300": {
-          "va": "0x409fb9ca",
+          "va": "0x409fbb9a",
           "bytes": 8
         },
         "cfa_dim": {
-          "va": "0x409fb9d2",
+          "va": "0x409fbba2",
           "bytes": 4
         },
         "cfa_rggb": {
-          "va": "0x409fb9d6",
+          "va": "0x409fbba6",
           "bytes": 4
         },
         "one8": {
-          "va": "0x409fb9da",
+          "va": "0x409fbbaa",
           "bytes": 1
         },
         "placeholder": {
-          "va": "0x409f9ae4",
+          "va": "0x409f9c40",
           "bytes": 568
         },
         "skipx": {
-          "va": "0x409fb9dc",
+          "va": "0x409fbbac",
           "bytes": 20
         },
         "pad2": {
-          "va": "0x409f9d1c",
+          "va": "0x409f9e78",
           "bytes": 64
         },
         "nikon2": {
-          "va": "0x409fb968",
+          "va": "0x409fbb38",
           "bytes": 18
         },
         "skipm": {
-          "va": "0x409fb9f0",
+          "va": "0x409fbbc0",
           "bytes": 30
         },
         "fix56": {
-          "va": "0x409f9d5c",
+          "va": "0x409f9eb8",
           "bytes": 276
         },
         "quality_raw": {
-          "va": "0x409fba0e",
+          "va": "0x409fbbde",
           "bytes": 8
         },
         "jpgc_nef": {
-          "va": "0x409fba16",
+          "va": "0x409fbbe6",
           "bytes": 2
         },
         "shutter_nef": {
-          "va": "0x409fba18",
+          "va": "0x409fbbe8",
           "bytes": 2
         },
         "mn_a4": {
-          "va": "0x409fba1a",
+          "va": "0x409fbbea",
           "bytes": 4
         },
         "type_size": {
-          "va": "0x409fba1e",
+          "va": "0x409fbbee",
           "bytes": 13
         },
         "ni_leaf": {
-          "va": "0x409fba80",
+          "va": "0x409fbc50",
           "bytes": 32
         },
         "seg": {
-          "va": "0x409fac58",
+          "va": "0x409fadb4",
           "bytes": 164
         },
         "stop_file": {
-          "va": "0x409facfc",
+          "va": "0x409fae58",
           "bytes": 408
         },
         "rt_save": {
-          "va": "0x409fae94",
+          "va": "0x409faff0",
           "bytes": 504
         },
         "rt_record": {
-          "va": "0x409fb08c",
+          "va": "0x409fb1e8",
           "bytes": 356
         },
         "$d": {
-          "va": "0x409fba80",
+          "va": "0x409fbc50",
           "bytes": 0
         },
         "precapture_tdec_release_entry": {
-          "va": "0x409fb1f0",
+          "va": "0x409fb350",
           "bytes": 0
         },
         "hn18_tdec_release": {
@@ -302,7 +302,7 @@
           "bytes": 140
         },
         "precapture_tdec_sel_entry": {
-          "va": "0x409fb200",
+          "va": "0x409fb360",
           "bytes": 0
         },
         "hn5_tdec_sel": {
@@ -310,39 +310,47 @@
           "bytes": 996
         },
         "precapture_burst_flag_entry": {
-          "va": "0x409fb220",
+          "va": "0x409fb380",
           "bytes": 0
         },
         "hn35_flag": {
           "va": "0x409f14f8",
           "bytes": 104
         },
+        "precapture_rate_entry": {
+          "va": "0x409fb3b0",
+          "bytes": 0
+        },
+        "hn36_rate": {
+          "va": "0x409f16e4",
+          "bytes": 116
+        },
         "precapture_area_mode": {
-          "va": "0x409fb250",
+          "va": "0x409fb420",
           "bytes": 0
         },
         "precapture_y_size_entry": {
-          "va": "0x409fb290",
+          "va": "0x409fb460",
           "bytes": 0
         },
         "hn4_y_size": {
-          "va": "0x409f22ac",
+          "va": "0x409f2320",
           "bytes": 456
         },
         "precapture_y_alloc_entry": {
-          "va": "0x409fb298",
+          "va": "0x409fb468",
           "bytes": 0
         },
         "hn4_y_alloc": {
-          "va": "0x409f2474",
+          "va": "0x409f24e8",
           "bytes": 708
         },
         "precapture_dev_run_entry": {
-          "va": "0x409fb2a0",
+          "va": "0x409fb470",
           "bytes": 0
         },
         "hn21_dev_run": {
-          "va": "0x409f3050",
+          "va": "0x409f30c4",
           "bytes": 204
         },
         "precapture_history_entry": {
@@ -386,105 +394,105 @@
           "bytes": 388
         },
         "precapture_ready_margin": {
-          "va": "0x409f16e4",
+          "va": "0x409f1758",
           "bytes": 128
         },
         "precapture_gui_mode": {
-          "va": "0x409f1764",
+          "va": "0x409f17d8",
           "bytes": 84
         },
         "precapture_cap_update": {
-          "va": "0x409f17b8",
+          "va": "0x409f182c",
           "bytes": 216
         },
         "precapture_ui_mode": {
-          "va": "0x409f1890",
+          "va": "0x409f1904",
           "bytes": 84
         },
         "precapture_quality_code": {
-          "va": "0x409f18e4",
+          "va": "0x409f1958",
           "bytes": 280
         },
         "precapture_quality_star": {
-          "va": "0x409f19fc",
+          "va": "0x409f1a70",
           "bytes": 156
         },
         "precapture_ordinary_code": {
-          "va": "0x409f1a98",
+          "va": "0x409f1b0c",
           "bytes": 160
         },
         "precapture_ordinary_star": {
-          "va": "0x409f1b38",
+          "va": "0x409f1bac",
           "bytes": 160
         },
         "precapture_display_mode": {
-          "va": "0x409f1bd8",
+          "va": "0x409f1c4c",
           "bytes": 248
         },
         "precapture_expand": {
-          "va": "0x409f1cd0",
+          "va": "0x409f1d44",
           "bytes": 1144
         },
         "precapture_dcf_item": {
-          "va": "0x409f21cc",
+          "va": "0x409f2240",
           "bytes": 224
         },
         "precapture_main_step": {
-          "va": "0x409f2738",
+          "va": "0x409f27ac",
           "bytes": 1168
         },
         "precapture_main_rc": {
-          "va": "0x409f2f10",
+          "va": "0x409f2f84",
           "bytes": 320
         },
         "precapture_pass2_step": {
-          "va": "0x409f311c",
+          "va": "0x409f3190",
           "bytes": 572
         },
         "precapture_write_file": {
-          "va": "0x409f3358",
-          "bytes": 1160
+          "va": "0x409f33cc",
+          "bytes": 1392
         },
         "precapture_review_interval": {
-          "va": "0x409f3c20",
+          "va": "0x409f3d7c",
           "bytes": 720
         },
         "precapture_review_advance": {
-          "va": "0x409f4244",
+          "va": "0x409f43a0",
           "bytes": 800
         },
         "precapture_button_step": {
-          "va": "0x409f4788",
+          "va": "0x409f48e4",
           "bytes": 460
         },
         "precapture_review_entry": {
-          "va": "0x409f4954",
+          "va": "0x409f4ab0",
           "bytes": 136
         },
         "precapture_review_action": {
-          "va": "0x409f49dc",
+          "va": "0x409f4b38",
           "bytes": 88
         },
         "precapture_review_icon": {
-          "va": "0x409f4a34",
+          "va": "0x409f4b90",
           "bytes": 56
         },
         "precapture_dcf_ids": {
-          "va": "0x409fb2b0",
+          "va": "0x409fb480",
           "bytes": 36
         },
         "precapture_review_rows": {
-          "va": "0x409fb2d4",
+          "va": "0x409fb4a4",
           "bytes": 220
         },
         "precapture_review_events": {
-          "va": "0x409fb3b0",
+          "va": "0x409fb580",
           "bytes": 40
         }
       },
       "source_sha256": {
         "z8precapture/crc32_table.inc": "fe021e684d78717732adddb6c9dde91f6fc6918f18cb0aeccfb349db5511a515",
-        "z8precapture/firmware.c": "c7b669a6a824e3101c32627b38d7b8e2c52af1c79887485db865e774807ea832",
+        "z8precapture/firmware.c": "d14fa15c10d37964ba67ab91dc874bfa9d9976bad829a6e8980791fb51cec654",
         "z8precapture/review_table.inc": "051f00b10695879dd46c6d953c1752c69fe955cd25350aede8d818c885b35ac5"
       },
       "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",

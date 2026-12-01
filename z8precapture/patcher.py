@@ -63,6 +63,9 @@ def edits(code, symbols):
     # HN35 Q: the stop test's reads of flags 0x55 (no free frame in pool 0x39) and 0x56 (blr x8, w0 = the flag)
     for at in (0x40f80668, 0x40f8067c):
         values[at - 0x40160000] = bl(at, entries['precapture_burst_flag_entry'])
+    # HN36: the live-view rate decision's common store path (ldr w3,[x19,#0x48] at 0x40f2ad34) -> rate hook
+    if 'precapture_rate_entry' in entries:
+        values[0x40f2ad34 - 0x40160000] = bl(0x40f2ad34, entries['precapture_rate_entry'])
     for at in (0x40ec4640, 0x40ec6a8c, 0x40f24e08, 0x41014b1c, 0x410e71f8):
         values[at - 0x40160000] = branch(at, entries['precapture_cap_update'], tail=at == 0x40ec4640)
     # These are callback pointers in the initialized-data image, not AArch64 branches.

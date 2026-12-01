@@ -47,7 +47,16 @@
  * HN35: Continue when buffer full (RAW extras row, bit 1 of byte 0xA03D732A6 set = Off, default On): with RAW in Image
  * quality a C15/C20/C30/C60 burst no longer ends when the buffer is full; sensor frames without room become non-photos
  * (as C15 skips every 2nd frame) and the burst goes on at the card's pace until the button is released.
+ * HN36: sensor rate in C-mode bursts (test builds). While a C15/C20/C30/C60 sequence runs (high-speed sequence flag
+ * 0xa03bb9c80), the stock live-view rate decision (0x40f29818, result at state +0x1b98) drops the sensor to 30 fps in C30
+ * and C15 FX (60 in C15 DX, C60 keeps its rate), and every sensor frame is a photo in C30. With RATE_FAST the decision
+ * returns 120 fps for C30, C60 and C15/C20 DX, and 60 fps for C15/C20 FX; the stock photo-frame selector then keeps every
+ * 4th (C30), 2nd (C60), 8th/6th (C15/C20 DX) or 4th/3rd (C15/C20 FX) frame, so the photo rate stays and the sensor (and
+ * with it AF) runs faster.
  * Public adapter: no card configuration, diagnostic footer off by default. */
+#ifndef RATE_FAST
+#define RATE_FAST 1                   /* 1 = HN36 faster sensor in C-mode bursts (03.12.z2) */
+#endif
 #ifndef BUFFER_LOG
 #define BUFFER_LOG 0                  /* 1 = HN35 test log X:\Z8BUFnn.BIN per burst (03.12.y1/y2); everyday 0 */
 #endif
@@ -808,7 +817,7 @@ __asm__(".pushsection .text.hn5stub,\"ax\",%progbits\n"
 #define RATE_FPS ((u32 (*)(u32))0x40f9511cul)       /* rate index -> integer fps (table 0xa029c9e40), 0 above 9 */
 #define G_FRAMES 0xa03bc2cdcul
 #define C15_FPS 20u
-__attribute__((used)) u32 precapture_frame_skip(u32 index,u32 mode) {
+static u32 frame_select(u32 index,u32 mode) {
     if(mode==MODE_C15 && c20_on()) {
         u32 fps=RATE_FPS(index),n=LOAD32(G_FRAMES);
         if(fps==30u) return n%3u==2u;
@@ -816,6 +825,10 @@ __attribute__((used)) u32 precapture_frame_skip(u32 index,u32 mode) {
         return n%(fps/C15_FPS)!=0u;
     }
     return FRAME_SELECT(index,mode);
+}
+__attribute__((used)) u32 precapture_frame_skip(u32 index,u32 mode) {
+    u32 r=frame_select(index,mode);
+    return r;
 }
 /* HN35: Continue when buffer full. In a burst (HSFC sequence state 3, jump-table case 0x40f80608 of the frame handler
  * 0x40f7f4dc) the stock code ends the burst (stop flag 0xa03bc2cd8) once the free frames 0x40f97a7c() = max(0,
@@ -883,6 +896,36 @@ __attribute__((used)) u32 precapture_burst_frame(u32 index,u32 mode) {
 #endif
     return r;
 }
+/* HN36. Rate hook: bl at 0x40f2ad34 (stock: ldr w3,[x19,#0x48]), where every path of the live-view rate decision stores
+ * its result w8 (x19 = live-view state: +0x44 the C-mode path when 1, +0x48 release mode, +0x388 C15 area (|4 == 5: DX),
+ * +0x3b4 the rate index in use). The stub keeps x0..x18 except w8 (the result) and w3 (the stock load). */
+#define G_SEQFLAG 0xa03bb9c80ul     /* high-speed sequence flag: 1 while the HSFC sequence state is 1, 2 or 3 */
+#define G_LV120 0xa03bb7eccul       /* 120 fps override of CL/CH bursts (ContinuousReleaseControl.c) */
+#define G_LVWORD 0xa03bb9c60ul      /* live-view state word: 1 -> 30 fps, 2 -> 7.5 fps */
+#define DRIVE 0xa03bbb590ul         /* sensor drive record: +0 rate in mHz, +0x3c rate index */
+#if RATE_FAST
+__attribute__((used)) u32 hn36_rate(u64 st,u32 idx) {
+    u32 r=idx;
+#if RATE_FAST
+    u32 mode=LOAD32(st+0x48);
+    if(LOAD32(st+0x44)==1u && LOAD8(G_SEQFLAG) && !LOAD8(G_LV120)) {
+        if(mode==MODE_C30 || mode==MODE_C60) r=0;                              /* 120 fps */
+        else if(mode==MODE_C15) r=(LOAD32(st+0x388)|4u)==5u?0u:2u;             /* DX 120 fps, FX 60 fps */
+    }
+#endif
+    return r;
+}
+__asm__(".pushsection .text.hn36stub,\"ax\",%progbits\n"
+        ".global precapture_rate_entry\n.type precapture_rate_entry,%function\n"
+        "precapture_rate_entry:\n\tstp x29, x30, [sp, #-176]!\n\tstp x0, x1, [sp, #16]\n\tstp x2, x4, [sp, #32]\n"
+        "\tstp x5, x6, [sp, #48]\n\tstp x7, x9, [sp, #64]\n\tstp x10, x11, [sp, #80]\n\tstp x12, x13, [sp, #96]\n"
+        "\tstp x14, x15, [sp, #112]\n\tstp x16, x17, [sp, #128]\n\tstr x18, [sp, #144]\n"
+        "\tmov x0, x19\n\tmov w1, w8\n\tbl hn36_rate\n\tmov w8, w0\n"
+        "\tldp x0, x1, [sp, #16]\n\tldp x2, x4, [sp, #32]\n\tldp x5, x6, [sp, #48]\n\tldp x7, x9, [sp, #64]\n"
+        "\tldp x10, x11, [sp, #80]\n\tldp x12, x13, [sp, #96]\n\tldp x14, x15, [sp, #112]\n\tldp x16, x17, [sp, #128]\n"
+        "\tldr x18, [sp, #144]\n\tldr w3, [x19, #0x48]\n\tldp x29, x30, [sp], #176\n\tret\n"
+        ".popsection\n");
+#endif
 __asm__(".pushsection .text.hn13stub,\"ax\",%progbits\n"
         ".global precapture_area_mode\n.type precapture_area_mode,%function\n"
         "precapture_area_mode:\n"
@@ -2271,10 +2314,32 @@ __attribute__((noinline)) static u32 second(const job_t *jb,u64 J) {
 }
 
 /* P3'. Original: mov w0,wzr; mov w1,w21; mov x2,x20; bl 0x406cc134 (result stored by the caller). */
+#ifndef CH_FAST
+#define CH_FAST 1                     /* 1 = HN38: Fast card writes (HN29, z8nvme) also for CH files (03.12.f2) */
+#endif
+#if CH_FAST
+/* HN38: with Release mode CH (DS 0x06000108 == 1 continuous, 0x0600010A == 1 CH; CL (0) stays stock: at most 10 fps, the
+ * stock writer keeps up), every file the writer task
+ * writes is marked for z8nvme like a pre-capture NEF (1 begin, 2 written, 6 done): bus rate limiter off and 512-byte
+ * packets while the file is written, if Fast card writes is On. No "more frames" marker, so the per-file card flush is
+ * kept (the last file of a burst is always flushed). */
+#define DS_GET ((u32 (*)(u32,u64,u32))0x41012c84ul)   /* (id, file, line) -> value (as z8relbank) */
+#define DS_FILE 0x4417945Aul                          /* "SettingDataService_MenuBank.c", the getter's log argument */
+static int ch_mode(void) { return DS_GET(0x06000108u,DS_FILE,1)==1u && DS_GET(0x0600010Au,DS_FILE,1)==1u; }
+#endif
 __attribute__((used)) u32 precapture_write_file(u32 op,u32 mode,u64 J) {
     job_t jb;
     if(op==0 && mode==0 && dual_second(J,&jb)) return second(&jb,J);    /* HN7R */
-    if(op!=0 || !eligible(J,mode,&jb)) return ORIG_WRITE(op,mode,J);
+    if(op!=0 || !eligible(J,mode,&jb)) {
+#if CH_FAST
+        if(op==0 && ch_mode()) {                                            /* HN38 */
+            u32 st;
+            nvme_mark(1,LOAD32(J)); st=ORIG_WRITE(op,mode,J); nvme_mark(2,st); nvme_mark(6,0);
+            return st;
+        }
+#endif
+        return ORIG_WRITE(op,mode,J);
+    }
     return take(&jb,J);
 }
 
