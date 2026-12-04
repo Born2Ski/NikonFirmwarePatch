@@ -52,8 +52,11 @@
  * and C15 FX (60 in C15 DX, C60 keeps its rate), and every sensor frame is a photo in C30. With RATE_FAST the decision
  * returns 120 fps for C30, C60 and C15/C20 DX, and 60 fps for C15/C20 FX; the stock photo-frame selector then keeps every
  * 4th (C30), 2nd (C60), 8th/6th (C15/C20 DX) or 4th/3rd (C15/C20 FX) frame, so the photo rate stays and the sensor (and
- * with it AF) runs faster.
+ * with it AF) runs faster. RATE_LOG: z8nvme logs sensor frames, photo selections and rate decisions (X:\Z8RATEnn.BIN).
  * Public adapter: no card configuration, diagnostic footer off by default. */
+#ifndef RATE_LOG
+#define RATE_LOG 0                    /* 1 = HN36 test log X:\Z8RATEnn.BIN (03.12.z1/z2); everyday 0 */
+#endif
 #ifndef RATE_FAST
 #define RATE_FAST 1                   /* 1 = HN36 faster sensor in C-mode bursts (03.12.z2) */
 #endif
@@ -826,8 +829,19 @@ static u32 frame_select(u32 index,u32 mode) {
     }
     return FRAME_SELECT(index,mode);
 }
+#if RATE_LOG
+/* HN36 test log, kept by z8nvme (photo/RAW selections): its table +0x18 frame, +0x1c rate decision, +0x20 save, magic
+ * 'RAT1' at +0x24 (z8nvme/nvme.c). Without the table (other selections) nothing is logged. */
+#define RL_TABLE 0x40A12000ul
+__attribute__((noinline)) static void rl_call(u32 off,u64 a,u32 b,u32 c) {
+    if(LOAD32(RL_TABLE+0x24)==0x31544152u) ((void (*)(u64,u32,u32))(RL_TABLE+off))(a,b,c);
+}
+#endif
 __attribute__((used)) u32 precapture_frame_skip(u32 index,u32 mode) {
     u32 r=frame_select(index,mode);
+#if RATE_LOG
+    rl_call(0x18,index,mode,r&1u);
+#endif
     return r;
 }
 /* HN35: Continue when buffer full. In a burst (HSFC sequence state 3, jump-table case 0x40f80608 of the frame handler
@@ -888,6 +902,9 @@ __attribute__((used)) u32 precapture_burst_frame(u32 index,u32 mode) {
 #if BUFFER_LOG
         bl_code(1u);
 #endif
+#if RATE_LOG
+        rl_call(0x18,index,mode,2u);
+#endif
         return 1u;
     }
     r=precapture_frame_skip(index,mode);
@@ -903,7 +920,7 @@ __attribute__((used)) u32 precapture_burst_frame(u32 index,u32 mode) {
 #define G_LV120 0xa03bb7eccul       /* 120 fps override of CL/CH bursts (ContinuousReleaseControl.c) */
 #define G_LVWORD 0xa03bb9c60ul      /* live-view state word: 1 -> 30 fps, 2 -> 7.5 fps */
 #define DRIVE 0xa03bbb590ul         /* sensor drive record: +0 rate in mHz, +0x3c rate index */
-#if RATE_FAST
+#if RATE_FAST || RATE_LOG
 __attribute__((used)) u32 hn36_rate(u64 st,u32 idx) {
     u32 r=idx;
 #if RATE_FAST
@@ -912,6 +929,9 @@ __attribute__((used)) u32 hn36_rate(u64 st,u32 idx) {
         if(mode==MODE_C30 || mode==MODE_C60) r=0;                              /* 120 fps */
         else if(mode==MODE_C15) r=(LOAD32(st+0x388)|4u)==5u?0u:2u;             /* DX 120 fps, FX 60 fps */
     }
+#endif
+#if RATE_LOG
+    rl_call(0x1c,st,idx,r);
 #endif
     return r;
 }
@@ -2181,6 +2201,9 @@ __attribute__((noinline)) static u32 stock_nef(plan_t *p,u32 raw_only) {
 #if BUFFER_LOG
             if(newest && LOAD32(G_SUBMITS)==0u) bl_save((u32)(u8)p->drive);                /* HN35 test log: burst over */
 #endif
+#if RATE_LOG
+            if(newest && LOAD32(G_SUBMITS)==0u) rl_call(0x20,(u32)(u8)p->drive,0,0);       /* HN36 test log: burst over */
+#endif
         }
     }
     return nst;
@@ -2321,26 +2344,61 @@ __attribute__((noinline)) static u32 second(const job_t *jb,u64 J) {
 /* HN38: with Release mode CH (DS 0x06000108 == 1 continuous, 0x0600010A == 1 CH; CL (0) stays stock: at most 10 fps, the
  * stock writer keeps up), every file the writer task
  * writes is marked for z8nvme like a pre-capture NEF (1 begin, 2 written, 6 done): bus rate limiter off and 512-byte
- * packets while the file is written, if Fast card writes is On. No "more frames" marker, so the per-file card flush is
- * kept (the last file of a burst is always flushed). */
+ * packets while the file is written, if Fast card writes is On. v17.1 (HN43): mark 9 after mark 1 lets z8nvme skip the
+ * file's card flush while a later photo is already taken (its photo-done counted); the last photo's files flush. */
 #define DS_GET ((u32 (*)(u32,u64,u32))0x41012c84ul)   /* (id, file, line) -> value (as z8relbank) */
 #define DS_FILE 0x4417945Aul                          /* "SettingDataService_MenuBank.c", the getter's log argument */
+#ifndef CH_ANY_MODE
+#define CH_ANY_MODE 0                 /* emulator-only variant (v17.1 x8): 1 = every release mode counts as CH (no CH there) */
+#endif
+#if CH_ANY_MODE
+static int ch_mode(void) { return 1; }
+#else
 static int ch_mode(void) { return DS_GET(0x06000108u,DS_FILE,1)==1u && DS_GET(0x0600010Au,DS_FILE,1)==1u; }
 #endif
+#endif
+#ifndef HN_GATE
+#define HN_GATE 1                     /* 1 = HN42 (03.12.h6/h7, v17.0): write window of the real full press, z8nvme's gate */
+#endif
+#if HN_GATE
+/* HN42: before each file of a non-pre-capture job the writer asks z8nvme's gate (table +0x2c, magic 'HN42' at +0x30;
+ * z8nvme/nvme.c, hn_gate; photo/RAW selections, where z8nvme is built in): 1 = a still of an HN42 burst outside the
+ * write window [full press - pre-release time, full release): cancelled (reservation dropped with DB_CANCEL: no file,
+ * buffers freed, a file number used), before HN38 marks anything (R7); 0 = written as stock. */
+#define HN_TABLE 0x40A12000ul
+static u32 hn_gate_call(u64 J,u32 mode) {
+    return LOAD32(HN_TABLE+0x30)==0x32344e48u?((u32 (*)(u64,u32))(HN_TABLE+0x2c))(J,mode):0u;
+}
+#endif
+/* One writer for the everyday build and the HN36 test log (RATE_LOG: every call logged with its time, z8nvme +0x28). */
 __attribute__((used)) u32 precapture_write_file(u32 op,u32 mode,u64 J) {
-    job_t jb;
-    if(op==0 && mode==0 && dual_second(J,&jb)) return second(&jb,J);    /* HN7R */
-    if(op!=0 || !eligible(J,mode,&jb)) {
-#if CH_FAST
-        if(op==0 && ch_mode()) {                                            /* HN38 */
-            u32 st;
-            nvme_mark(1,LOAD32(J)); st=ORIG_WRITE(op,mode,J); nvme_mark(2,st); nvme_mark(6,0);
-            return st;
+    job_t jb; u32 st;
+#if RATE_LOG
+    u64 t0=now();
+#endif
+    if(op==0 && mode==0 && dual_second(J,&jb)) st=second(&jb,J);        /* HN7R */
+    else if(op!=0 || !eligible(J,mode,&jb)) {
+#if HN_GATE
+        if(op==0 && hn_gate_call(J,mode)==1u) {                           /* HN42: outside the write window */
+            DB_CANCEL(LOAD32(J));
+#if RATE_LOG
+            rl_call(0x28,J,(op&0xffu)|(mode&0xffu)<<8|0xfeu<<16,(u32)(now()-t0));
+#endif
+            return 0;
         }
 #endif
-        return ORIG_WRITE(op,mode,J);
+#if CH_FAST
+        if(op==0 && ch_mode()) {                                            /* HN38 */
+            nvme_mark(1,LOAD32(J)); nvme_mark(9,0); st=ORIG_WRITE(op,mode,J); nvme_mark(2,st); nvme_mark(6,0);
+        } else
+#endif
+        st=ORIG_WRITE(op,mode,J);
     }
-    return take(&jb,J);
+    else st=take(&jb,J);
+#if RATE_LOG
+    rl_call(0x28,J,(op&0xffu)|(mode&0xffu)<<8|(st&0xffu)<<16,(u32)(now()-t0));
+#endif
+    return st;
 }
 
 /* HN27: Turbo RAW review, a fifth Auto series playback speed (Playback menu > Series playback > Auto series playback

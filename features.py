@@ -131,6 +131,8 @@ def compose(eg, features, compiler='clang', code_source='prebuilt', *, check_rec
             code_nv,meta_nv=load('nvme',code_source,compiler)
             for e in nvme_edits(eg,code_nv,meta_nv['symbols']):img.put(e['offset'],e['new'],e['purpose'],expect=e['old'])
             detail['fast-card-writes']=dict(code_bytes=len(code_nv),switch='RAW extras row, byte 0xa03d732a6, default On')
+            detail['ch-half-press-burst']=dict(hn42='hn_line_entry' in meta_nv['symbols'],
+                                               switch='RAW extras row, byte 0xa03d732a6 bit 2 set = Off, default On')
         detail['precapture']=dict(code_sha256=meta['sha256'],code_bytes=len(code),diagnostics=False,
                                   space_fallback=True,remaining_count=True,dx=True,lossless_fallback='HE*')
         # HN28 RAW extras: C20 (HN24), Turbo RAW review (HN27), DX lens: FX area and the release-mode/pre-release banks
@@ -154,7 +156,7 @@ def compose(eg, features, compiler='clang', code_source='prebuilt', *, check_rec
                                           switches=True)
         detail['raw-extras']=dict(byte='0xa03d732a5',bits='0 Turbo RAW, 1 DX lens: FX area, 2 C20, 3 release mode per bank, '
                                   '4 pre-release per bank, 5 Turbo RAW review; 0xa03d732a6: bit 0 Fast card writes (photo/RAW selections), '
-                                  'bit 1 set = Continue when buffer full Off (HN35)')
+                                  'bit 1 set = Continue when buffer full Off (HN35), bit 2 set = Pre-capture on CH20 Off (HN42, photo/RAW selections)')
     if photo:
         from z8pixelshift.patcher import build_main
         code,meta=load('pixelshift',code_source,compiler)

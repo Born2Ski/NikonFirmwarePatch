@@ -2,8 +2,8 @@
   "schema": 1,
   "units": {
     "precapture": {
-      "bytes": 48240,
-      "sha256": "69189214a811bacec0245db0a1192873b604d527a1de9b96f9d3838aaecb7258",
+      "bytes": 48368,
+      "sha256": "19f0ebfc939c58aec2489bfe37d533ba20e38b6534fa0c1523ff1192281fc2c7",
       "symbols": {
         "$x": {
           "va": "0x409f0040",
@@ -14,11 +14,11 @@
           "bytes": 1416
         },
         "e_shape": {
-          "va": "0x409f4bc8",
+          "va": "0x409f4c44",
           "bytes": 320
         },
         "crc32": {
-          "va": "0x409f4d08",
+          "va": "0x409f4d84",
           "bytes": 48
         },
         "bound": {
@@ -38,7 +38,7 @@
           "bytes": 64
         },
         "aux_ok": {
-          "va": "0x409f4d38",
+          "va": "0x409f4db4",
           "bytes": 124
         },
         "nef_estimate": {
@@ -50,251 +50,251 @@
           "bytes": 840
         },
         "gray_jpeg": {
-          "va": "0x409f4db4",
+          "va": "0x409f4e30",
           "bytes": 2524
         },
         "two_lists": {
-          "va": "0x409f5790",
+          "va": "0x409f580c",
           "bytes": 116
         },
         "nef_flags": {
-          "va": "0x409f5804",
+          "va": "0x409f5880",
           "bytes": 148
         },
         "second": {
-          "va": "0x409f393c",
+          "va": "0x409f39b8",
           "bytes": 252
         },
         "dual_list": {
-          "va": "0x409f5898",
+          "va": "0x409f5914",
           "bytes": 156
         },
         "take": {
-          "va": "0x409f3a38",
+          "va": "0x409f3ab4",
           "bytes": 836
         },
         "prepare": {
-          "va": "0x409f5934",
+          "va": "0x409f59b0",
           "bytes": 2256
         },
         "flow": {
-          "va": "0x409f6204",
+          "va": "0x409f6280",
           "bytes": 720
         },
         "rt_load": {
-          "va": "0x409f404c",
+          "va": "0x409f40c8",
           "bytes": 552
         },
         "rt_find": {
-          "va": "0x409f4274",
+          "va": "0x409f42f0",
           "bytes": 164
         },
         "rt_step": {
-          "va": "0x409f4318",
+          "va": "0x409f4394",
           "bytes": 136
         },
         "review_end": {
-          "va": "0x409f46c0",
+          "va": "0x409f473c",
           "bytes": 228
         },
         "rt_plan": {
-          "va": "0x409f47a4",
+          "va": "0x409f4820",
           "bytes": 200
         },
         "review_preposition": {
-          "va": "0x409f486c",
+          "va": "0x409f48e8",
           "bytes": 120
         },
         "crc_table": {
-          "va": "0x409fb5a8",
+          "va": "0x409fb628",
           "bytes": 1024
         },
         "gj_acl": {
-          "va": "0x409fb9a8",
+          "va": "0x409fba28",
           "bytes": 162
         },
         "gj_dc": {
-          "va": "0x409fbaec",
+          "va": "0x409fbb6c",
           "bytes": 12
         },
         "gray_jpeg.cls": {
-          "va": "0x409fbc10",
+          "va": "0x409fbc90",
           "bytes": 4
         },
         "gj_bits": {
-          "va": "0x409fbaf8",
+          "va": "0x409fbb78",
           "bytes": 64
         },
         "gj_acc": {
-          "va": "0x409fba4a",
+          "va": "0x409fbaca",
           "bytes": 162
         },
         "preview_stream": {
-          "va": "0x409f64d4",
+          "va": "0x409f6550",
           "bytes": 368
         },
         "jpg_name": {
-          "va": "0x409f6644",
+          "va": "0x409f66c0",
           "bytes": 332
         },
         "build": {
-          "va": "0x409f6790",
+          "va": "0x409f680c",
           "bytes": 9460
         },
         "register_member": {
-          "va": "0x409f9fcc",
+          "va": "0x409fa048",
           "bytes": 300
         },
         "stock_nef": {
-          "va": "0x409fa0f8",
+          "va": "0x409fa174",
           "bytes": 3168
         },
         "jpeg_cancelled": {
-          "va": "0x409fad58",
+          "va": "0x409fadd4",
           "bytes": 92
         },
         "xmp_ns": {
-          "va": "0x409fbc20",
+          "va": "0x409fbca0",
           "bytes": 29
         },
         "find": {
-          "va": "0x409f8c84",
+          "va": "0x409f8d00",
           "bytes": 288
         },
         "ifd_count": {
-          "va": "0x409f8da4",
+          "va": "0x409f8e20",
           "bytes": 92
         },
         "nb": {
-          "va": "0x409f8e00",
+          "va": "0x409f8e7c",
           "bytes": 268
         },
         "crc16": {
-          "va": "0x409f8f0c",
+          "va": "0x409f8f88",
           "bytes": 160
         },
         "ni_tag": {
-          "va": "0x409fbc40",
+          "va": "0x409fbcc0",
           "bytes": 8
         },
         "stock_block": {
-          "va": "0x409f9060",
+          "va": "0x409f90dc",
           "bytes": 1016
         },
         "emit": {
-          "va": "0x409f9458",
+          "va": "0x409f94d4",
           "bytes": 1396
         },
         "curve": {
-          "va": "0x409f99cc",
+          "va": "0x409f9a48",
           "bytes": 160
         },
         "put": {
-          "va": "0x409f8fac",
+          "va": "0x409f9028",
           "bytes": 180
         },
         "skip0": {
-          "va": "0x409fbb4a",
+          "va": "0x409fbbca",
           "bytes": 28
         },
         "copy_entries": {
-          "va": "0x409f9a6c",
+          "va": "0x409f9ae8",
           "bytes": 468
         },
         "refbw": {
-          "va": "0x409fbb66",
+          "va": "0x409fbbe6",
           "bytes": 48
         },
         "tiffep": {
-          "va": "0x409fbb96",
+          "va": "0x409fbc16",
           "bytes": 4
         },
         "rat300": {
-          "va": "0x409fbb9a",
+          "va": "0x409fbc1a",
           "bytes": 8
         },
         "cfa_dim": {
-          "va": "0x409fbba2",
+          "va": "0x409fbc22",
           "bytes": 4
         },
         "cfa_rggb": {
-          "va": "0x409fbba6",
+          "va": "0x409fbc26",
           "bytes": 4
         },
         "one8": {
-          "va": "0x409fbbaa",
+          "va": "0x409fbc2a",
           "bytes": 1
         },
         "placeholder": {
-          "va": "0x409f9c40",
+          "va": "0x409f9cbc",
           "bytes": 568
         },
         "skipx": {
-          "va": "0x409fbbac",
+          "va": "0x409fbc2c",
           "bytes": 20
         },
         "pad2": {
-          "va": "0x409f9e78",
+          "va": "0x409f9ef4",
           "bytes": 64
         },
         "nikon2": {
-          "va": "0x409fbb38",
+          "va": "0x409fbbb8",
           "bytes": 18
         },
         "skipm": {
-          "va": "0x409fbbc0",
+          "va": "0x409fbc40",
           "bytes": 30
         },
         "fix56": {
-          "va": "0x409f9eb8",
+          "va": "0x409f9f34",
           "bytes": 276
         },
         "quality_raw": {
-          "va": "0x409fbbde",
+          "va": "0x409fbc5e",
           "bytes": 8
         },
         "jpgc_nef": {
-          "va": "0x409fbbe6",
+          "va": "0x409fbc66",
           "bytes": 2
         },
         "shutter_nef": {
-          "va": "0x409fbbe8",
+          "va": "0x409fbc68",
           "bytes": 2
         },
         "mn_a4": {
-          "va": "0x409fbbea",
+          "va": "0x409fbc6a",
           "bytes": 4
         },
         "type_size": {
-          "va": "0x409fbbee",
+          "va": "0x409fbc6e",
           "bytes": 13
         },
         "ni_leaf": {
-          "va": "0x409fbc50",
+          "va": "0x409fbcd0",
           "bytes": 32
         },
         "seg": {
-          "va": "0x409fadb4",
+          "va": "0x409fae30",
           "bytes": 164
         },
         "stop_file": {
-          "va": "0x409fae58",
+          "va": "0x409faed4",
           "bytes": 408
         },
         "rt_save": {
-          "va": "0x409faff0",
+          "va": "0x409fb06c",
           "bytes": 504
         },
         "rt_record": {
-          "va": "0x409fb1e8",
+          "va": "0x409fb264",
           "bytes": 356
         },
         "$d": {
-          "va": "0x409fbc50",
+          "va": "0x409fbcd0",
           "bytes": 0
         },
         "precapture_tdec_release_entry": {
-          "va": "0x409fb350",
+          "va": "0x409fb3d0",
           "bytes": 0
         },
         "hn18_tdec_release": {
@@ -302,7 +302,7 @@
           "bytes": 140
         },
         "precapture_tdec_sel_entry": {
-          "va": "0x409fb360",
+          "va": "0x409fb3e0",
           "bytes": 0
         },
         "hn5_tdec_sel": {
@@ -310,7 +310,7 @@
           "bytes": 996
         },
         "precapture_burst_flag_entry": {
-          "va": "0x409fb380",
+          "va": "0x409fb400",
           "bytes": 0
         },
         "hn35_flag": {
@@ -318,7 +318,7 @@
           "bytes": 104
         },
         "precapture_rate_entry": {
-          "va": "0x409fb3b0",
+          "va": "0x409fb430",
           "bytes": 0
         },
         "hn36_rate": {
@@ -326,11 +326,11 @@
           "bytes": 116
         },
         "precapture_area_mode": {
-          "va": "0x409fb420",
+          "va": "0x409fb4a0",
           "bytes": 0
         },
         "precapture_y_size_entry": {
-          "va": "0x409fb460",
+          "va": "0x409fb4e0",
           "bytes": 0
         },
         "hn4_y_size": {
@@ -338,7 +338,7 @@
           "bytes": 456
         },
         "precapture_y_alloc_entry": {
-          "va": "0x409fb468",
+          "va": "0x409fb4e8",
           "bytes": 0
         },
         "hn4_y_alloc": {
@@ -346,7 +346,7 @@
           "bytes": 708
         },
         "precapture_dev_run_entry": {
-          "va": "0x409fb470",
+          "va": "0x409fb4f0",
           "bytes": 0
         },
         "hn21_dev_run": {
@@ -451,48 +451,48 @@
         },
         "precapture_write_file": {
           "va": "0x409f33cc",
-          "bytes": 1392
+          "bytes": 1516
         },
         "precapture_review_interval": {
-          "va": "0x409f3d7c",
+          "va": "0x409f3df8",
           "bytes": 720
         },
         "precapture_review_advance": {
-          "va": "0x409f43a0",
+          "va": "0x409f441c",
           "bytes": 800
         },
         "precapture_button_step": {
-          "va": "0x409f48e4",
+          "va": "0x409f4960",
           "bytes": 460
         },
         "precapture_review_entry": {
-          "va": "0x409f4ab0",
+          "va": "0x409f4b2c",
           "bytes": 136
         },
         "precapture_review_action": {
-          "va": "0x409f4b38",
+          "va": "0x409f4bb4",
           "bytes": 88
         },
         "precapture_review_icon": {
-          "va": "0x409f4b90",
+          "va": "0x409f4c0c",
           "bytes": 56
         },
         "precapture_dcf_ids": {
-          "va": "0x409fb480",
+          "va": "0x409fb500",
           "bytes": 36
         },
         "precapture_review_rows": {
-          "va": "0x409fb4a4",
+          "va": "0x409fb524",
           "bytes": 220
         },
         "precapture_review_events": {
-          "va": "0x409fb580",
+          "va": "0x409fb600",
           "bytes": 40
         }
       },
       "source_sha256": {
         "z8precapture/crc32_table.inc": "fe021e684d78717732adddb6c9dde91f6fc6918f18cb0aeccfb349db5511a515",
-        "z8precapture/firmware.c": "d14fa15c10d37964ba67ab91dc874bfa9d9976bad829a6e8980791fb51cec654",
+        "z8precapture/firmware.c": "7d2fb08f572fe6231dacf90379eb51eae0955bdf6d7451e27f6fcce727d167dd",
         "z8precapture/review_table.inc": "051f00b10695879dd46c6d953c1752c69fe955cd25350aede8d818c885b35ac5"
       },
       "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
@@ -2557,8 +2557,8 @@
       "resource": "resources/shared.bin"
     },
     "precapture-menu": {
-      "bytes": 1344,
-      "sha256": "48eb2df2dff58d4f7bf1cb32008a8e76f9e7599d1468372b1d3e4f29a1e7231e",
+      "bytes": 1416,
+      "sha256": "3c905bbbe3481a8920eaa6058f6098def9e20b272166884a583d6bc262897019",
       "symbols": {
         "c_photo": {
           "va": "0x409ff000",
@@ -2569,15 +2569,15 @@
           "bytes": 0
         },
         "extras_sync": {
-          "va": "0x409ff1ac",
+          "va": "0x409ff1b4",
           "bytes": 0
         },
         "c20_pair": {
-          "va": "0x409ff39c",
+          "va": "0x409ff3b0",
           "bytes": 0
         },
         "c20_pre": {
-          "va": "0x409ff390",
+          "va": "0x409ff3a4",
           "bytes": 0
         },
         "raw_menu_value": {
@@ -2609,41 +2609,41 @@
           "bytes": 0
         },
         "extras_toggle": {
-          "va": "0x409ff214",
+          "va": "0x409ff21c",
           "bytes": 0
         },
         "extras_refresh": {
-          "va": "0x409ff2b8",
+          "va": "0x409ff2cc",
           "bytes": 0
         },
         "extras_available": {
-          "va": "0x409ff314",
+          "va": "0x409ff328",
           "bytes": 0
         },
         "extras_string": {
-          "va": "0x409ff31c",
+          "va": "0x409ff330",
           "bytes": 0
         },
         "extras_pair": {
-          "va": "0x409ff340",
+          "va": "0x409ff354",
           "bytes": 0
         },
         "extras_c15_pre": {
-          "va": "0x409ff364",
+          "va": "0x409ff378",
           "bytes": 0
         },
         "extras_rows": {
-          "va": "0x409ff3a0",
+          "va": "0x409ff3b4",
           "bytes": 0
         },
         "extras_events": {
-          "va": "0x409ff500",
+          "va": "0x409ff540",
           "bytes": 0
         }
       },
       "source_sha256": {
-        "z8precapture/menu/hooks.S": "88003ac002052c36e53e136801c44fbaffabfab876fcfba4a5725f1076e34e78",
-        "z8precapture/menu/sites.py": "418d4335aa9917bee2c01371d0f73395a67a2c1af9404c3645ec56aa57190f90"
+        "z8precapture/menu/hooks.S": "76b66d206ec4bb116c9e9f03d0c087fe519fa15ec9f2d43312f236575bb0ecc0",
+        "z8precapture/menu/sites.py": "343823892fe0d0e8a450ce2e7742b8b25a94105b1c489f1a0642587d58437026"
       },
       "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
       "flags": [
@@ -3280,36 +3280,92 @@
       "resource": "resources/area-formula.bin"
     },
     "nvme": {
-      "bytes": 1596,
-      "sha256": "6b507c7c9c2e5692dd9e2f4b4b50f69aa93ee6cf04fd58d6e2df1ee34ac05a96",
+      "bytes": 7420,
+      "sha256": "0beda8623bbc5678f4c5dae76d171096c865d44545eb3189956cf1d16caf5296",
       "symbols": {
         "$x": {
-          "va": "0x40a12020",
+          "va": "0x40a12040",
           "bytes": 0
         },
         "$d": {
-          "va": "0x40a12014",
+          "va": "0x40a13cf0",
           "bytes": 0
         },
         "apply": {
-          "va": "0x40a12248",
+          "va": "0x40a12268",
           "bytes": 780
+        },
+        "hn_step": {
+          "va": "0x40a12c34",
+          "bytes": 660
+        },
+        "hn_line_entry": {
+          "va": "0x40a13bc0",
+          "bytes": 0
+        },
+        "hn_line": {
+          "va": "0x40a129d8",
+          "bytes": 596
+        },
+        "hn_tick_entry": {
+          "va": "0x40a13bd8",
+          "bytes": 0
+        },
+        "hn_tick": {
+          "va": "0x40a12c2c",
+          "bytes": 8
+        },
+        "hn_snd_entry": {
+          "va": "0x40a13bf0",
+          "bytes": 0
+        },
+        "hn_snd_quiet": {
+          "va": "0x40a13364",
+          "bytes": 132
+        },
+        "hn_blk_entry": {
+          "va": "0x40a13c3c",
+          "bytes": 0
+        },
+        "hn_blk_quiet": {
+          "va": "0x40a133e8",
+          "bytes": 132
+        },
+        "hn_icon_entry": {
+          "va": "0x40a13c8c",
+          "bytes": 0
+        },
+        "hn_icon": {
+          "va": "0x40a1346c",
+          "bytes": 600
+        },
+        "hn_ev_csc": {
+          "va": "0x40a13cb0",
+          "bytes": 0
+        },
+        "hn_csc_event": {
+          "va": "0x40a136c4",
+          "bytes": 1272
         },
         "nvme_table": {
           "va": "0x40a12000",
           "bytes": 0
         },
         "nvme_passthru": {
-          "va": "0x40a12020",
+          "va": "0x40a12040",
           "bytes": 552
         },
         "nvme_mark": {
-          "va": "0x40a12554",
-          "bytes": 232
+          "va": "0x40a12574",
+          "bytes": 1124
+        },
+        "hn_gate": {
+          "va": "0x40a12ec8",
+          "bytes": 1180
         }
       },
       "source_sha256": {
-        "z8nvme/nvme.c": "b59107bd736e06fb161a194610fc80e1d26daf5f7a4903f19b21b5d5b2d05f75"
+        "z8nvme/nvme.c": "728ffe99fca9856906bf3f7cd435588aad72bf6e1086fb97932cead21a81a96a"
       },
       "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
       "flags": [
