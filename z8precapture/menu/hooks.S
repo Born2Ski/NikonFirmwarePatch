@@ -118,8 +118,10 @@ raw_menu_size_alt:
 // unit is built in), kept in its own spare byte 0xA03D732A6 (0 never set = On, else 0x80 | on), so a byte written by an
 // earlier firmware (bit 6 = 0) does not switch it off; bit 6 of the byte above is ignored (03.12.k1 stored it there).
 // Bit 7 is Continue when buffer full (HN35, firmware.c), bit 1 of that same byte set = Off (so every byte an earlier
-// firmware wrote reads On). Bit 8 is Pre-capture on CH20 (HN42, z8nvme; its row shows only with z8nvme, after Fast card
-// writes), bit 2 of that byte set = Off (default On).
+// firmware wrote reads On). v17.0..v17.4 had bit 8, Pre-capture on CH20 (HN42), in bit 2 of that byte; v18 drops the
+// row (C20 switches HN42) and clears that bit on the byte's next write. v18: bit 6 of the 0xA03D732A5 byte (written
+// byte only) is "C20 chosen", kept by z8nvme (C20 = CH 20 + HN42); a toggle here keeps it, and toggling the C20 row
+// calls z8nvme's c20_row_changed so the stored release mode follows the row.
 #ifndef TURBO_DEFAULT
 #define TURBO_DEFAULT 0
 #endif
@@ -155,10 +157,8 @@ extras_bits:
     bfi w0,w8,#6,#1                 // bit 6: Fast card writes = byte bit 0
     tbnz w8,#1,6f                   // HN35: byte bit 1 set = Continue when buffer full Off
     orr w0,w0,#0x80
-6:  tbnz w8,#2,7f                   // HN42: byte bit 2 set = Pre-capture on CH20 Off
-    orr w0,w0,#0x100
-7:  ret
-5:  orr w0,w0,#0x1c0                // never set: all three On
+6:  ret                             // v18: bit 2 (Pre-capture on CH20, HN42 until v17.4) is no longer read
+5:  orr w0,w0,#0xc0                 // never set: both On
     ret
 
 // Applies the switches to the camera's own initialized data; returns w0 = the bits. Uses x0 and x8..x9 (leaf after
@@ -210,7 +210,7 @@ extras_toggle:
     ldr w9,[x9,#0x18]
     mov w10,#ITEM_BASE
     sub w12,w9,w10
-    cmp w12,#9
+    cmp w12,#8
     b.hs 9f
     bl extras_bits
     mov w10,#1
@@ -218,24 +218,40 @@ extras_toggle:
     eor w13,w0,w10
     cmp w12,#6
     b.lo 5f
-    ubfx w11,w13,#6,#1              // HN29/HN35/HN42: their own byte, 0x80 | Fast card writes On | Continue Off << 1
-    tst w13,#0x80                   //   | Pre-capture on CH20 Off << 2
+    ubfx w11,w13,#6,#1              // HN29/HN35: their own byte, 0x80 | Fast card writes On | Continue Off << 1
+    tst w13,#0x80
     orr w10,w11,#2
-    csel w11,w11,w10,ne
-    tst w13,#0x100
-    orr w10,w11,#4
     csel w11,w11,w10,ne
     orr w11,w11,#0x80
     movz x8,#0x32a6
+    movk x8,#0x03d7,lsl #16
+    movk x8,#0xa,lsl #32
     b 6f
 5:  and w11,w13,#0x3f
     orr w11,w11,#0x80
     movz x8,#0x32a5
-6:  movk x8,#0x03d7,lsl #16
+    movk x8,#0x03d7,lsl #16
     movk x8,#0xa,lsl #32
-    strb w11,[x8]
+    ldrb w10,[x8]                   // v18: a written byte keeps bit 6 (C20 chosen, kept by z8nvme)
+    tbz w10,#7,6f
+    and w10,w10,#0x40
+    orr w11,w11,w10
+6:  strb w11,[x8]
     bl extras_sync
-    lsr w1,w13,w12
+    cmp w12,#2                      // v18: the C20 row -> z8nvme c20_row_changed (table +0x34, 'C20A' at +0x38)
+    b.ne 7f
+    movz x8,#0x2038
+    movk x8,#0x40a1,lsl #16
+    ldr w9,[x8]
+    movz w10,#0x3243
+    movk w10,#0x4130,lsl #16
+    cmp w9,w10
+    b.ne 7f
+    sub x8,x8,#4
+    stp x12,x13,[sp,#-16]!
+    blr x8
+    ldp x12,x13,[sp],#16
+7:  lsr w1,w13,w12
     and w1,w1,#1
     mov x0,x19
     ldp x19,x30,[sp],#16
@@ -265,7 +281,7 @@ extras_refresh:
     and w1,w1,#1
     bl original_405121E4
 2:  add w21,w21,#1
-    cmp w21,#9
+    cmp w21,#8
     b.lo 1b
     ldr x21,[sp,#32]
     ldp x19,x20,[sp,#16]
@@ -331,7 +347,8 @@ c20_pre:
 c20_pair:
     .hword 2714, 2670
 
-// Page rows (Fast card writes and Pre-capture on CH20 last: the page lists 7 rows without z8nvme, 9 with it; 44 bytes each, the stock switch row of "DX crop alert": label, no help, switch style 0x20901005 with
+// Page rows (Fast card writes last: the page lists 7 rows without z8nvme, 8 with it (v18: the Pre-capture on CH20 row is
+// gone, C20 switches HN42); 44 bytes each, the stock switch row of "DX crop alert": label, no help, switch style 0x20901005 with
 // resource 0x1326) and their row-table pointers (all the page's own table 0x43E34940, rewritten by sites.py).
 .balign 4
 .global extras_rows
@@ -344,7 +361,6 @@ extras_rows:
     .word 3255, 0xffff, 0xffff, 0, 0x20901005, 0x1326, ITEM_BASE + 4, 0x40004, 0xffffffff, 0xffffffff, 2   // Bank: pre-release
     .word 3258, 0xffff, 0xffff, 0, 0x20901005, 0x1326, ITEM_BASE + 7, 0x40004, 0xffffffff, 0xffffffff, 2   // Continue when buffer full (HN35)
     .word 3257, 0xffff, 0xffff, 0, 0x20901005, 0x1326, ITEM_BASE + 6, 0x40004, 0xffffffff, 0xffffffff, 2   // Fast card writes (HN29)
-    .word 3259, 0xffff, 0xffff, 0, 0x20901005, 0x1326, ITEM_BASE + 8, 0x40004, 0xffffffff, 0xffffffff, 2   // Pre-capture on CH20 (HN42)
 .balign 8
 .global extras_events
 extras_events:

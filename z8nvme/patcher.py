@@ -87,6 +87,35 @@ def edits(eg, code, symbols):
                 for lo_va, hi_va, rd in regs:
                     put(lo_va, _movz(rd, t & 0xFFFF), _movz(rd, stock & 0xFFFF), 'HN36 log v8: %s -> %s, low' % (what, sym))
                     put(hi_va, _movk16(rd, t >> 16), _movk16(rd, stock >> 16), 'HN36 log v8: %s -> %s, high' % (what, sym))
+    if 'rl_tk_0' in symbols:                  # HN36 log v12 (03.12.t2): sensor-drive still block timing (CH20_TIMING.md 9.7)
+        def bk2(at, to):
+            d = (to - at) // 4
+            require(-(1 << 25) <= d < (1 << 25), 'z8nvme: branch range at ' + hex(at))
+            return struct.pack('<I', 0x94000000 | (d & 0x3FFFFFF))
+        blr_x8 = struct.pack('<I', 0xD63F0100)
+        tsites = ((0x40F58068, 0, 0x40F5ABE4, 'wait 0x1000000'), (0x40F580FC, 1, 0x40F5ABE4, 'wait 0x100000'),
+                  (0x40F58180, 2, 0x40F5ABE4, 'wait flag 2'), (0x40F5814C, 3, 0x40D2D654, 'DELAY'),
+                  (0x40F581A4, 4, 0x41158648, 'driver still end'), (0x40F581A8, 5, 0x40F5B2A0, '0x40f5b2a0'),
+                  (0x40F581E0, 6, 0x40F5B228, 'pin switch 0x40f5b228'), (0x40F581FC, 7, None, 'post still finished (blr x8)'),
+                  (0x40F6F7B4, 8, 0x40F7D150, 'CaptureService join bit 1 (0x0411000f)'),
+                  (0x40F57FCC, 9, None, 'still block first post (blr x8)'),
+                  # log v13 (03.12.t3): CH's still path, the drive task's event bit 16 handler
+                  (0x40F567A8, 10, 0x40C7C778, 'bit 16 A: t_base := now'), (0x40F567D4, 11, 0x40D2D654, 'bit 16 A: DELAY(1)'),
+                  (0x40F569A4, 12, 0x41158598, 'bit 16 A: driver still start'), (0x40F569A8, 13, 0x40F5B2A0, 'bit 16 A: 0x40f5b2a0'),
+                  (0x40F56A0C, 14, None, 'bit 16 A: post +2 (blr x8)'), (0x40F56A30, 15, 0x40F5ABE4, 'bit 16 A: wait 0x100000'),
+                  (0x40F56ACC, 16, 0x40D2D654, 'bit 16 A: DELAY(duration)'), (0x40F56AE4, 17, 0x40F5ABE4, 'bit 16 A: wait flag 2'),
+                  (0x40F56AE8, 18, 0x41158648, 'bit 16 A: driver still end'), (0x40F56AEC, 19, 0x40F5B2A0, 'bit 16 A: 0x40f5b2a0 after end'),
+                  (0x40F56874, 20, 0x40F602D8, 'bit 16 B: 0x40f602d8'), (0x40F56934, 21, None, 'bit 16 B: post +1 (blr x8)'),
+                  (0x40F5694C, 22, 0x40C7C778, 'bit 16 B: t_base := now'), (0x40F5699C, 23, 0x40D2D654, 'bit 16 B: DELAY(duration)'),
+                  (0x40F56B14, 24, 0x40F5ABE4, 'bit 16 B: wait flag 2'), (0x40F56B18, 25, 0x41158648, 'bit 16 B: driver still end'),
+                  (0x40F56B1C, 30, 0x40F5B2A0, 'bit 16 B: 0x40f5b2a0 after end'), (0x40F56B50, 26, None, 'bit 16 B: post +0x7d (blr x8)'),
+                  (0x40F56B54, 27, 0x40F64C08, 'bit 16: 0x40f64c08'), (0x40F56B8C, 28, 0x40F5B228, 'bit 16: pin switch 0x40f5b228'),
+                  (0x40F56BB8, 29, None, 'bit 16: post still finished (blr x8)'))
+        for va, k, stock, what in tsites:
+            if 'rl_tk_%d' % k not in symbols:
+                continue                      # t2 had sites 0..9 only
+            t_ = int(symbols['rl_tk_%d' % k]['va'], 16)
+            put(va, bk2(va, t_), bk2(va, stock) if stock else blr_x8, 'HN36 log v12: %s -> rl_tk_%d' % (what, k))
     if 'hn_line_entry' in symbols:            # HN42 (03.12.h4..h7, v17.0): CH 20 burst from the half-press, write window
         require(code[0x30:0x34] == b'HN42' and 'hn_gate' in symbols, 'z8nvme: HN42 gate table entry')
         require(not any(eg[0x40A1B000 - BASE:0x40A20000 - BASE]), 'z8nvme: HN42 state area (RAM alias of 0x40A1B000) not free')
@@ -113,5 +142,26 @@ def edits(eg, code, symbols):
                                      (0x403EC2DC, 0x40FBA274, 'hn_icon_entry', 'UI pre-capture icon state call')):
             t = int(symbols[sym]['va'], 16)
             put(va, bl_(va, t), bl_(va, stock), 'HN45: %s %s -> %s' % (what, hex(stock), sym))
+    if 'c20_rule_entry' in symbols:           # v18 (c20a): C20 = CH 20 + HN42; CH stays stock (C20_CH20_ALIAS.md)
+        require('hn_line_entry' in symbols, 'z8nvme: C20 needs HN42')
+        require(code[0x38:0x3C] == b'C20A', 'z8nvme: C20 table entry')
+        require(not any(eg[0x40A1F000 - BASE:0x40A20000 - BASE]), 'z8nvme: C20 state area (RAM alias of 0x40A1F000) not free')
+
+        def br_(at, to, link):
+            d = (to - at) // 4
+            require(-(1 << 25) <= d < (1 << 25), 'z8nvme: branch range at ' + hex(at))
+            return struct.pack('<I', (0x94000000 if link else 0x14000000) | (d & 0x3FFFFFF))
+        for va, stock, sym, link, what in (
+                (0x410D62E8, 0x410EA70C, 'c20_rule_entry', True, 'rule engine dispatcher call (R: C20 6 -> CH 1 before the rule)'),
+                (0x41013058, 0x41015D6C, 'c20_store_entry', True, 'core setter store (S: C20 flag with 0x0600010A)'),
+                (0x403EC398, 0x410D5EC8, 'c20_ui_entry', False, 'UI setting get (U: 0x0600010A reads 6 in C20)'),
+                (0x403F6AE0, 0x406B594C, 'c20_batch_entry', False, 'UI batch get for the displays (B: 0x0600010A reads 6 in C20)'),
+                (0x40D4923C, 0x40D4E2CC, 'c20_dial_entry', True, 'release-mode button + main dial: positions (D1: C20 / CH by the flag)'),
+                (0x40D4A944, 0x40D52784, 'c20_dial_kind_entry', True, 'release-mode button + sub dial: kind (D2: 6 in C20)')):
+            t = int(symbols[sym]['va'], 16)
+            put(va, br_(va, t, link), br_(va, stock, link), 'C20: %s %s -> %s' % (what, hex(stock), sym))
+        t = int(symbols['c20_speed_entry']['va'], 16)
+        put(0x44E95B18, struct.pack('<Q', t), struct.pack('<Q', 0x40F11320),
+            'C20: derived calculator of 0x040021BE (effective CH speed) 0x40f11320 -> c20_speed_entry (V: 20 fps in C20)')
     out.append(dict(offset=CODE_AT - BASE, old=bytes(len(code)), new=code, purpose='z8nvme: code (HN29 Fast card writes)'))
     return out

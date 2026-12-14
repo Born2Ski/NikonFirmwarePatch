@@ -122,9 +122,10 @@ def _epilogue(b, pairs, size):
     b.ret()
 
 
-def code(prerelease=False, switches=False):
+def code(prerelease=False, switches=False, c20=None):
     """(bytes, entry labels, block) of the module at CODE_AT; prerelease adds the Pre-Release Capture options,
-    switches makes both follow the RAW extras switches."""
+    switches makes both follow the RAW extras switches; c20 = dict(save=, restore=) entry addresses in z8nvme (v18,
+    photo/RAW selections): a bank keeps C20 (stored as CH + flag) as kind 6 and restores it through z8nvme."""
     b = Block(CODE_AT)
 
     # ---- rb_switch (H1): x0..x4 = the stock batch-get arguments; x19 list, w21 old + 1, w24 new + 1 (caller's) ----
@@ -275,6 +276,11 @@ def code(prerelease=False, switches=False):
     b.mov_x(1, 20)
     b.bl('rb_get')
     b.mov_wr(22, 0)
+    if c20:                             # v18: C20 (CH + flag) is kept as kind 6
+        b.mov_wr(0, 21)
+        b.mov_wr(1, 22)
+        b.bl(c20['save'])
+        b.mov_wr(21, 0)
     b.mov_w(10, 0)
     b.cmp_wi(21, KIND_MAX)
     b.b_cond('hi', 'save_store')
@@ -367,8 +373,16 @@ def code(prerelease=False, switches=False):
     _mov_w32(b, 0, ID_KIND)
     b.mov_x(1, 20)
     b.bl('rb_get')
-    b.cmp_w(0, 22)
-    b.b_cond('eq', 'apply_out')
+    if c20:                             # v18: z8nvme decides (6 -> CH + flag request; CH <-> C20 queued as well)
+        b.mov_wr(2, 0)
+        b.mov_wr(0, 22)
+        b.mov_wr(1, 21)
+        b.bl(c20['restore'])
+        _ubfx_w(b, 22, 0, 0, 8)
+        b.tbz_w(0, 8, 'apply_out')
+    else:
+        b.cmp_w(0, 22)
+        b.b_cond('eq', 'apply_out')
     _mov_w32(b, 0, ID_KIND)             # kind changes: queue it with the 0600010Ah rule's dependents
     b.mov_wr(1, 22)
     b.mov_x(2, 20)
@@ -486,9 +500,9 @@ def code(prerelease=False, switches=False):
     return raw, dict(b.labels), b
 
 
-def edits(eg, prerelease=False, switches=False):
+def edits(eg, prerelease=False, switches=False, c20=None):
     """Byte edits (offset, old, new, purpose) against the stock C3.11 EG."""
-    raw, labels, _ = code(prerelease, switches)
+    raw, labels, _ = code(prerelease, switches, c20)
     out = []
 
     def add(va, old, new, why):
@@ -497,7 +511,7 @@ def edits(eg, prerelease=False, switches=False):
         out.append(dict(offset=o, old=old, new=new, purpose='release-mode banks: ' + why))
 
     add(CODE_AT, bytes(len(raw)), raw, ('code, with the Pre-Release Capture options' if prerelease else 'code') +
-        (', RAW extras switches' if switches else ''))
+        (', RAW extras switches' if switches else '') + (', C20 through z8nvme' if c20 else ''))
     for va, (target, link, entry, why) in SITES.items():
         add(va, _branch(va, target, link), _branch(va, labels[entry], link), why)
     return out

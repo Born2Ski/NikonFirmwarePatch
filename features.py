@@ -126,13 +126,20 @@ def compose(eg, features, compiler='clang', code_source='prebuilt', *, check_rec
         strings.add('raw-extras',extras_strings(eg))
         for site,old,new,why in raw_menu(eg,code_menu,entries,photo,fast=not modules):
             img.put(site-0x40160000,new,why,expect=old)
+        c20_rb=None
         if not modules:                    # HN29 Fast card writes (z8nvme) in the video groups' free area: photo/RAW only
             from z8nvme.patcher import edits as nvme_edits
             code_nv,meta_nv=load('nvme',code_source,compiler)
             for e in nvme_edits(eg,code_nv,meta_nv['symbols']):img.put(e['offset'],e['new'],e['purpose'],expect=e['old'])
             detail['fast-card-writes']=dict(code_bytes=len(code_nv),switch='RAW extras row, byte 0xa03d732a6, default On')
-            detail['ch-half-press-burst']=dict(hn42='hn_line_entry' in meta_nv['symbols'],
-                                               switch='RAW extras row, byte 0xa03d732a6 bit 2 set = Off, default On')
+            sy_nv=meta_nv['symbols']
+            c20_alias='c20_rule_entry' in sy_nv
+            detail['ch-half-press-burst']=dict(hn42='hn_line_entry' in sy_nv,
+                                               switch=('C20 (v18): the C15 slot with the RAW extras C20 row On = CH 20 + HN42, '
+                                                       'stored as CH + bit 6 of byte 0xa03d732a5; CH stays stock') if c20_alias
+                                               else 'RAW extras row, byte 0xa03d732a6 bit 2 set = Off, default On')
+            if c20_alias:                  # v18: release-mode banks keep C20 through z8nvme
+                c20_rb=dict(save=int(sy_nv['c20_bank_save_entry']['va'],16),restore=int(sy_nv['c20_bank_restore_entry']['va'],16))
         detail['precapture']=dict(code_sha256=meta['sha256'],code_bytes=len(code),diagnostics=False,
                                   space_fallback=True,remaining_count=True,dx=True,lossless_fallback='HE*')
         # HN28 RAW extras: C20 (HN24), Turbo RAW review (HN27), DX lens: FX area and the release-mode/pre-release banks
@@ -150,13 +157,13 @@ def compose(eg, features, compiler='clang', code_source='prebuilt', *, check_rec
         detail['dx-lens-fx']=dict(edits=len(dx),switch=True)
         from z8relbank.patcher import edits as rb_edits, CODE_AT as RB_AT
         require(0x409FF000+len(code_menu)<=RB_AT,'RAW menu code reaches the release-mode bank code')
-        rb=rb_edits(eg,prerelease=True,switches=True)
+        rb=rb_edits(eg,prerelease=True,switches=True,c20=c20_rb)
         for e in rb:img.put(e['offset'],e['new'],e['purpose'],expect=e['old'])
         detail['release-mode-banks']=dict(edits=len(rb),code_at=hex(RB_AT),code_bytes=len(rb[0]['new']),prerelease=True,
-                                          switches=True)
+                                          switches=True,c20=c20_rb is not None)
         detail['raw-extras']=dict(byte='0xa03d732a5',bits='0 Turbo RAW, 1 DX lens: FX area, 2 C20, 3 release mode per bank, '
                                   '4 pre-release per bank, 5 Turbo RAW review; 0xa03d732a6: bit 0 Fast card writes (photo/RAW selections), '
-                                  'bit 1 set = Continue when buffer full Off (HN35), bit 2 set = Pre-capture on CH20 Off (HN42, photo/RAW selections)')
+                                  'bit 1 set = Continue when buffer full Off (HN35); v18: bit 6 of 0xa03d732a5 = C20 chosen (photo/RAW selections)')
     if photo:
         from z8pixelshift.patcher import build_main
         code,meta=load('pixelshift',code_source,compiler)

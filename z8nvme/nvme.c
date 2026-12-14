@@ -157,6 +157,9 @@ __attribute__((used)) void nvme_mark(u32 code, u32 arg) {
 #ifndef RATE_LOG
 #define RATE_LOG 0                 /* 1 = HN36 test log (03.12.z1/z2; v2 with CH frames and drive requests: z4); v17.0 twin */
 #endif
+#ifndef STILL_LOG
+#define STILL_LOG 0                /* 1 = log v12 (03.12.t2): 'T' timing of the sensor drive's still block (needs RATE_LOG) */
+#endif
 #if RATE_LOG
 /* HN36 test log (sensor rate in bursts). Entries of 32 bytes in the RAM alias of 0x40A20000..0x40A50000 (zero in the
  * photo/RAW selections, where this unit exists), a ring that keeps the newest entries, saved by the pre-capture writer
@@ -297,7 +300,7 @@ static int ram_ok(u64 a, u64 n) { return a >= 0xa00000000ul && a + n <= RAM_HI &
 static void rl_init(void) {
     if (RL->magic == RL_MAGIC) return;
     RL->count = 0; RL->saves = 0; RL->cap = RL_CAP; RL->last_sig = 0xffffffffu; RL->calls = 0;
-    RL->freq = (u32)cntfrq(); RL->ver = 11; for (u32 k = 0; k < EV_HANDLERS * 4u; k++) RL_D[k].ev = 0xffffffffu;
+    RL->freq = (u32)cntfrq(); RL->ver = (RATE_LOG && STILL_LOG) ? 13 : 11; for (u32 k = 0; k < EV_HANDLERS * 4u; k++) RL_D[k].ev = 0xffffffffu;
     RL->t0 = cnt() >> 4; RL->magic = RL_MAGIC;
 }
 /* 1 only while armed in this power-on session; at start-up (not armed) it reads the control block and returns 0. */
@@ -624,6 +627,92 @@ __asm__(".pushsection .text.rlmsg,\"ax\",%progbits\n"
         ".popsection\n");
 #endif
 
+#if RATE_LOG && STILL_LOG
+/* v12 (03.12.t2, CH20_TIMING.md 9.7): where the CH still's ~38 ms go. Each hooked call site of the sensor-drive task's
+ * still block (event bit 31 of 0x40f54398; runs only during a still, never at start-up) goes to a stub (w17 = site,
+ * x16 = stock target, 0 = the site's own blr x8): 'T' entry (b 0), the stock call with x0..x8 and x18 as received, 'T'
+ * exit (b 1), its x0 returned. Site 8 is CaptureService's join bit 1 at 0x40f6f7b4 (l4's site 1, the arrival of the
+ * front end's 0x0411000f, the CH job's last condition). Logged only while the log is armed.
+ * 'T': a site, b 0 entry / 1 exit, c drive state 0xa03bbb93c; v0 us now (cntpct / 24 = the drive's own clock
+ * 0x40c7c778), v1 t_base 0xa03bbbba0, v2 deadline 0xa03bbbbf8, v3 duration 0xa03bbbb80, v4 x0 at entry / return value
+ * at exit, v5 delay byte 0xa03bbb9d4 | [0xa03bbba4c] << 8 | request kind [0xa03bbb9c0] << 16 | capture state << 24.
+ * Site 8: v1..v4 = the 32-byte front-end record CaptureService copied to 0xa03bc26b8 (low words of its 4 qwords),
+ * v5 = t_base. Sites: 9 0x40f57fcc first post (start), 0 0x40f58068 wait 0x1000000, 1 0x40f580fc wait 0x100000,
+ * 3 0x40f5814c DELAY, 2 0x40f58180 wait flag 2, 4 0x40f581a4 driver still end, 5 0x40f581a8 0x40f5b2a0, 6 0x40f581e0
+ * pin switch 0x40f5b228, 7 0x40f581fc post "still finished" (event bit 31 = S's still; t2 showed CH never runs it).
+ * v13 (03.12.t3): CH's still path = the drive task's event bit 16 handler 0x40f5673c..0x40f56bbc (CH20_TIMING.md 9.7):
+ * branch A (selector [0xa03bbb9c4] <= 1): 10 0x40f567a8 t_base := now, 11 0x40f567d4 DELAY(1), 12 0x40f569a4 driver still
+ * start 0x41158598, 13 0x40f569a8 0x40f5b2a0, 14 0x40f56a0c post +2, 15 0x40f56a30 wait 0x100000 (timeout = duration ms),
+ * 16 0x40f56acc DELAY(duration), 17 0x40f56ae4 wait flag 2, 18 0x40f56ae8 driver still end, 19 0x40f56aec 0x40f5b2a0;
+ * branch B (selector 2): 20 0x40f56874 0x40f602d8, 21 0x40f56934 post +1, 22 0x40f5694c t_base := now, 23 0x40f5699c
+ * DELAY(duration), 24 0x40f56b14 wait flag 2, 25 0x40f56b18 driver still end, 30 0x40f56b1c 0x40f5b2a0, 26 0x40f56b50
+ * post +0x7d (exposure end); common: 27 0x40f56b54 0x40f64c08, 28 0x40f56b8c pin switch, 29 0x40f56bb8 post still
+ * finished. v5 byte 1 = the selector (t2: [0xa03bbba4c]). */
+#define DRV_TBASE 0xa03bbbba0ul
+#define DRV_DEADLINE 0xa03bbbbf8ul
+#define DRV_DUR 0xa03bbbb80ul
+#define DRV_STATE 0xa03bbb93cul
+#define DRV_DELAYB 0xa03bbb9d4ul
+#define DRV_KIND 0xa03bbb9c0ul
+#define DRV_SEL 0xa03bbb9c4ul       /* bit-16 path selector: <= 1 branch A, 2 branch B */
+#define CLCH_REC 0xa03bc26b8ul
+static inline u64 us_now(void) { u64 v; __asm__ volatile("isb; mrs %0, cntpct_el0" : "=r"(v) :: "memory"); return v / 24u; }
+__attribute__((used)) void rl_tlog(u32 site, u32 phase, u64 arg) {
+    u32 us;
+    if (!active()) return;
+    us = (u32)us_now();
+    if (site == 8u) {
+        rl_put('T', site, phase, R32(DRV_STATE) & 0xffu, us, R32(CLCH_REC), R32(CLCH_REC + 8u), R32(CLCH_REC + 0x10u),
+               R32(CLCH_REC + 0x18u), (u32)R64(DRV_TBASE));
+        return;
+    }
+    rl_put('T', site, phase, R32(DRV_STATE) & 0xffu, us, (u32)R64(DRV_TBASE), (u32)R64(DRV_DEADLINE), R32(DRV_DUR),
+           (u32)arg, R8(DRV_DELAYB) | (R32(DRV_SEL) & 0xffu) << 8 | (R32(DRV_KIND) & 0xffu) << 16 |
+           (R32(G_CAPSTATE) & 0xffu) << 24);
+}
+__asm__(".pushsection .text.rltk,\"ax\",%progbits\n"
+        ".globl rl_tk_0\nrl_tk_0:\n\tmovz x16, #0xabe4\n\tmovk x16, #0x40f5, lsl #16\n\tmov w17, #0\n\tb rl_tk\n"
+        ".globl rl_tk_1\nrl_tk_1:\n\tmovz x16, #0xabe4\n\tmovk x16, #0x40f5, lsl #16\n\tmov w17, #1\n\tb rl_tk\n"
+        ".globl rl_tk_2\nrl_tk_2:\n\tmovz x16, #0xabe4\n\tmovk x16, #0x40f5, lsl #16\n\tmov w17, #2\n\tb rl_tk\n"
+        ".globl rl_tk_3\nrl_tk_3:\n\tmovz x16, #0xd654\n\tmovk x16, #0x40d2, lsl #16\n\tmov w17, #3\n\tb rl_tk\n"
+        ".globl rl_tk_4\nrl_tk_4:\n\tmovz x16, #0x8648\n\tmovk x16, #0x4115, lsl #16\n\tmov w17, #4\n\tb rl_tk\n"
+        ".globl rl_tk_5\nrl_tk_5:\n\tmovz x16, #0xb2a0\n\tmovk x16, #0x40f5, lsl #16\n\tmov w17, #5\n\tb rl_tk\n"
+        ".globl rl_tk_6\nrl_tk_6:\n\tmovz x16, #0xb228\n\tmovk x16, #0x40f5, lsl #16\n\tmov w17, #6\n\tb rl_tk\n"
+        ".globl rl_tk_7\nrl_tk_7:\n\tmov x16, xzr\n\tmov w17, #7\n\tb rl_tk\n"
+        ".globl rl_tk_8\nrl_tk_8:\n\tmovz x16, #0xd150\n\tmovk x16, #0x40f7, lsl #16\n\tmov w17, #8\n\tb rl_tk\n"
+        ".globl rl_tk_9\nrl_tk_9:\n\tmov x16, xzr\n\tmov w17, #9\n\tb rl_tk\n"
+        ".globl rl_tk_10\nrl_tk_10:\n\tmovz x16, #0xc778\n\tmovk x16, #0x40c7, lsl #16\n\tmov w17, #10\n\tb rl_tk\n"
+        ".globl rl_tk_11\nrl_tk_11:\n\tmovz x16, #0xd654\n\tmovk x16, #0x40d2, lsl #16\n\tmov w17, #11\n\tb rl_tk\n"
+        ".globl rl_tk_12\nrl_tk_12:\n\tmovz x16, #0x8598\n\tmovk x16, #0x4115, lsl #16\n\tmov w17, #12\n\tb rl_tk\n"
+        ".globl rl_tk_13\nrl_tk_13:\n\tmovz x16, #0xb2a0\n\tmovk x16, #0x40f5, lsl #16\n\tmov w17, #13\n\tb rl_tk\n"
+        ".globl rl_tk_14\nrl_tk_14:\n\tmov x16, xzr\n\tmov w17, #14\n\tb rl_tk\n"
+        ".globl rl_tk_15\nrl_tk_15:\n\tmovz x16, #0xabe4\n\tmovk x16, #0x40f5, lsl #16\n\tmov w17, #15\n\tb rl_tk\n"
+        ".globl rl_tk_16\nrl_tk_16:\n\tmovz x16, #0xd654\n\tmovk x16, #0x40d2, lsl #16\n\tmov w17, #16\n\tb rl_tk\n"
+        ".globl rl_tk_17\nrl_tk_17:\n\tmovz x16, #0xabe4\n\tmovk x16, #0x40f5, lsl #16\n\tmov w17, #17\n\tb rl_tk\n"
+        ".globl rl_tk_18\nrl_tk_18:\n\tmovz x16, #0x8648\n\tmovk x16, #0x4115, lsl #16\n\tmov w17, #18\n\tb rl_tk\n"
+        ".globl rl_tk_19\nrl_tk_19:\n\tmovz x16, #0xb2a0\n\tmovk x16, #0x40f5, lsl #16\n\tmov w17, #19\n\tb rl_tk\n"
+        ".globl rl_tk_20\nrl_tk_20:\n\tmovz x16, #0x2d8\n\tmovk x16, #0x40f6, lsl #16\n\tmov w17, #20\n\tb rl_tk\n"
+        ".globl rl_tk_21\nrl_tk_21:\n\tmov x16, xzr\n\tmov w17, #21\n\tb rl_tk\n"
+        ".globl rl_tk_22\nrl_tk_22:\n\tmovz x16, #0xc778\n\tmovk x16, #0x40c7, lsl #16\n\tmov w17, #22\n\tb rl_tk\n"
+        ".globl rl_tk_23\nrl_tk_23:\n\tmovz x16, #0xd654\n\tmovk x16, #0x40d2, lsl #16\n\tmov w17, #23\n\tb rl_tk\n"
+        ".globl rl_tk_24\nrl_tk_24:\n\tmovz x16, #0xabe4\n\tmovk x16, #0x40f5, lsl #16\n\tmov w17, #24\n\tb rl_tk\n"
+        ".globl rl_tk_25\nrl_tk_25:\n\tmovz x16, #0x8648\n\tmovk x16, #0x4115, lsl #16\n\tmov w17, #25\n\tb rl_tk\n"
+        ".globl rl_tk_26\nrl_tk_26:\n\tmov x16, xzr\n\tmov w17, #26\n\tb rl_tk\n"
+        ".globl rl_tk_27\nrl_tk_27:\n\tmovz x16, #0x4c08\n\tmovk x16, #0x40f6, lsl #16\n\tmov w17, #27\n\tb rl_tk\n"
+        ".globl rl_tk_28\nrl_tk_28:\n\tmovz x16, #0xb228\n\tmovk x16, #0x40f5, lsl #16\n\tmov w17, #28\n\tb rl_tk\n"
+        ".globl rl_tk_29\nrl_tk_29:\n\tmov x16, xzr\n\tmov w17, #29\n\tb rl_tk\n"
+        ".globl rl_tk_30\nrl_tk_30:\n\tmovz x16, #0xb2a0\n\tmovk x16, #0x40f5, lsl #16\n\tmov w17, #30\n\tb rl_tk\n"
+        ".globl rl_tk\n.type rl_tk,%function\n"
+        "rl_tk:\n\tstp x29, x30, [sp, #-128]!\n\tstp x0, x1, [sp, #16]\n\tstp x2, x3, [sp, #32]\n\tstp x4, x5, [sp, #48]\n"
+        "\tstp x6, x7, [sp, #64]\n\tstp x8, x18, [sp, #80]\n\tstp x19, x20, [sp, #96]\n\tmov w19, w17\n\tmov x20, x16\n"
+        "\tmov w0, w19\n\tmov w1, #0\n\tldr x2, [sp, #16]\n\tbl rl_tlog\n"
+        "\tldp x0, x1, [sp, #16]\n\tldp x2, x3, [sp, #32]\n\tldp x4, x5, [sp, #48]\n\tldp x6, x7, [sp, #64]\n"
+        "\tldp x8, x18, [sp, #80]\n\tcbz x20, 2f\n\tblr x20\n\tb 3f\n2:\tblr x8\n"
+        "3:\tstr x0, [sp, #112]\n\tmov x2, x0\n\tmov w0, w19\n\tmov w1, #1\n\tbl rl_tlog\n"
+        "\tldr x0, [sp, #112]\n\tldr x18, [sp, #88]\n\tldp x19, x20, [sp, #96]\n\tldp x29, x30, [sp], #128\n\tret\n"
+        ".popsection\n");
+#endif
+
 #if HN42
 /* v17.0: built with or without the HN36 test log (RATE_LOG; the log-enabled build is the verification twin). Without
  * the log HN_PUT compiles to nothing and the CSC handler goes through hn_ev_csc (below), which before HN42 starts only
@@ -646,7 +735,6 @@ static u32 hn_now(void) { return (u32)(cnt() >> 4); }    /* the log's time base 
 #ifndef EV_PHOTO_DONE
 #define EV_PHOTO_DONE 0x040d0017u
 #endif
-#define HN_SWITCH 0xa03d732a6ul         /* HN29 byte: bit 7 = written, bit 2 set = HN42 Off (default On) */
 /* HN42 phase 2 (03.12.h5) + phase 3 (03.12.h6) + phase 4 (03.12.h7, see below): CH 20 from the half-press (HN42_PLAN.md).
  * CaptureStateControlService's shutter-line callback 0x40fd9350(pin, level) is registered (address built at
  * 0x40fd901c/0x40fd9020, z8nvme/patcher.py) for the shutter lines (half 0x3b, full 0x3c, confirmed on the camera by h3)
@@ -760,15 +848,254 @@ static int hn_ours(u32 now) {
     volatile hn_t *H = HN;
     return (R32(CSC_FULL) & 1u) && now >= H->t_arm && now >= H->beat;
 }
-/* h7: the pre-release time in ms (0 = HN42 off): CH + Pre-release burst 0.3 / 0.5 / 1 s. */
-static int hn_switch(void);
+/* v18: C20 = CH 20 with HN42, CH stock. With the RAW extras C20 row On, choosing C20 (the C15 slot, kind 6) stores CH
+ * (kind 1) plus a flag, bit 6 of the RAW extras byte 0xA03D732A5; CH at any speed stays stock. Hooks (z8nvme/patcher.py), each an ID check in asm that goes straight to the stock function otherwise:
+ *   R  bl 0x410ea70c at 0x410d62e8, the rule engine's only dispatcher call (UI, PTP 0x5013, proxy 0x0600010C):
+ *      0x0600010A / 0x0600010C value 6 -> 1 before the rule (no C-mode resets, mirror 0x3902 = 1), request SET;
+ *      any other value: request CLEAR.
+ *   S  bl 0x41015d6c at 0x41013058, the core setter's store (every notifying set): 0x0600010A only; keeps the flag in
+ *      step with the stored kind (a rule-less 6 becomes 1 + flag) and reports a change when only the flag changed
+ *      (CH <-> C20), so listeners and the derived values follow.
+ *   U  b 0x410d5ec8 at 0x403ec398, the UI's setting get: 0x0600010A reads 6 while kind 1 + flag + row (the selection
+ *      UI). The UI reads it nowhere at start-up or on the shooting screen (emulator, run-lcd-c20log).
+ *   V  derived calculator of 0x040021BE (effective CH speed: release control, capture record, CL/CH frame timing, the
+ *      icon index 0x251c), table pointer 0x44e95b18 (stock 0x40f11320): 19 (20 fps) while C20 is active, else stock.
+ *   D1 bl 0x40d4e2cc at 0x40d4923c, D2 bl 0x40d52784 at 0x40d4a944: the release-mode button + dials. The appc module, not the UI, steps them, from
+ *      a position it remembers (0xa0321eff0) and refreshes from the stored kind after each change: CH while C20 is
+ *      chosen, so the next click chose C20 again and a click left skipped CH. D1 puts the position on C20 / CH by the
+ *      flag before the step; D2 lets the sub dial see C15 (6) in C20, so it doesn't change the CH speed (d1) there.
+ *      Both run only when a dial is turned with the button held, never at start-up.
+ *   B  b 0x406b594c at 0x403f6ae0: the UI's batch get, which fills the shooting displays' settings (439 IDs at 0x40424b08,
+ *      322 at 0x404772b0) in one call and so bypasses U. 0x0600010A reads 6 in C20 there too: the release-mode strip
+ *      (button held) highlights 20. Only the two display builders use it, and only the strip uses the value.
+ * Bank switches (z8relbank) call c20_bank_save / c20_bank_restore; the RAW extras page calls c20_row_changed (table
+ * +0x34) when the C20 row is toggled. HN42 (hn_mode) runs only while C20 is active. */
+#ifndef C20A
+#define C20A 1
+#endif
+#if C20A
+#define C20_BYTE 0xa03d732a5ul          /* RAW extras: 0x80 | bits; bit 2 C20 row, bit 6 C20 chosen; bit 7 clear = defaults */
+#define C20_ROW 0x04u
+#define C20_FLAG 0x40u
+#define C20_MODE 0x06000108u
+#define C20_KIND 0x0600010Au
+#define C20_SPEED_ID 0x040021BEu
+#define C20_RULE ((u32 (*)(u32, u32, u64))0x410ea70cul)
+#define C20_STORE ((u32 (*)(u32, u32, u8 *))0x41015d6cul)
+#define C20_UI_GET ((u32 (*)(u32))0x410d5ec8ul)
+#define C20_UI_BATCH ((u32 (*)(const u32 *, u32 *, u32))0x406b594cul)
+#define C20_SPEED_CALC ((u32 (*)(u32, u64))0x40f11320ul)
+#define C20_DERIVED_PUT ((u32 (*)(u32, volatile u32 *, volatile u32 *, u64))0x40ed3e24ul)
+#define C20_SET ((u32 (*)(u32, u32))0x410d61d0ul)     /* single set with rules (the UI set thunk 0x403ec39c's target) */
+#define C20_DIAL_TABLE ((const c20_pos *(*)(u32 *))0x40d4e2ccul) /* appc: the dial's positions (RAM 0xa0281fc58), count */
+#define C20_DIAL_GET ((u32 (*)(u32))0x40d52784ul)     /* appc: setting get */
+#define C20_DIAL_POS 0xa0321eff0ul      /* appc: the dial's remembered position (index into the table) */
+#define C20_MIRROR 0xa03b98570ul        /* shooting-settings mirror: +0x6c mode, +0x80 kind, +0x874 0x040021BE */
+#define REQ_NONE 0u
+#define REQ_SET 1u
+#define REQ_CLEAR 2u
+typedef struct { u32 mode, kind, x, usable; } c20_pos;
+#define C20_SEEN 400u                   /* twin: (id, caller) pairs logged once each (the shooting screen alone has ~40) */
+typedef struct { u32 req, n_r, n_s, n_u, n_v, n_bank, n_row, seen_n; u64 seen[C20_SEEN]; } c20_t;
+/* RAM alias of 0x40A1F000 (HN42's free block, zero in the image: cleared by a cold boot, kept over a standby wake). */
+#define C20 ((volatile c20_t *)ALIAS(0x40A1F000ul))
+_Static_assert(sizeof(hn_t) <= 0x4000u, "HN block below the C20 state");
+_Static_assert(sizeof(c20_t) <= 0x1000u, "C20 state");
+#if RATE_LOG
+/* Twin log 'Q' (C20; 'C' is the line-change entry; only while the log is armed, i.e. after a half-press), a = what:
+ *   1 R: b id & 0xff, c value in; v kind out, request, RAW extras byte, R count
+ *   2 S: b request taken, c value in; v value stored, flag before, flag after, store result, changed, RAW extras byte
+ *   3 UI read (each id / caller once): b id >> 24, c stored value; v value returned, id, caller low, caller high, n, byte
+ *   4 speed: b 1 = C20 (19), c 0x040021BE before; v value set (0 = stock calculator), mode, kind, count, mirror +0
+ *   5 bank save: b mode, c kind; v kind kept, byte, count
+ *   6 bank restore: b mode, c slot kind; v kind to queue, current kind, queued, flag before, flag wanted, byte
+ *   7 row toggled: b current kind, c RAW extras byte; v count
+ *   8 dial step: b position before, c position used; v stored mode, kind, RAW extras byte, positions */
+#define C20_LOG(...) do { if (active()) rl_put('Q', __VA_ARGS__); } while (0)
+#else
+#define C20_LOG(...) ((void)0)
+#endif
+static u32 c20_byte(void) { return R8(C20_BYTE); }
+static u32 c20_row(u32 b) { return (b & 0x80u) ? (b & C20_ROW) != 0u : 1u; }     /* never written: defaults, C20 On */
+static u32 c20_flag(u32 b) { return (b & (0x80u | C20_FLAG)) == (0x80u | C20_FLAG); }
+static u32 c20_on(u32 mode, u32 kind) { u32 b = c20_byte(); return mode == 1u && kind == 1u && c20_row(b) && c20_flag(b); }
+static void c20_set_flag(u32 on) {
+    u32 b = c20_byte(), n;
+    if (!(b & 0x80u)) {
+        if (!on) return;
+        b = 0x80u | (b == 2u ? 0x3fu : 0x3eu);     /* materialise the defaults as extras() reads them (Turbo from 1 / 2) */
+    }
+    n = on ? (b | C20_FLAG) : (b & ~C20_FLAG);
+    if (n != b) *(volatile u8 *)C20_BYTE = (u8)n;
+}
+/* R */
+__attribute__((used)) u32 c20_rule(u32 id, u32 v, u64 ctx) {
+    u32 in = v;
+    if (v == 6u && c20_row(c20_byte())) { v = 1u; C20->req = REQ_SET; } else C20->req = REQ_CLEAR;
+    C20->n_r++;
+    C20_LOG(1, id & 0xffu, in, v, C20->req, c20_byte(), C20->n_r, 0, 0);
+    (void)in;
+    return C20_RULE(id, v, ctx);
+}
+/* S */
+__attribute__((used)) u32 c20_store(u32 id, u32 v, u8 *changed) {
+    u32 r = C20->req, b = c20_byte(), f = c20_flag(b), nf, in = v, ok;
+    C20->req = REQ_NONE;
+    if (v == 6u && c20_row(b)) { v = 1u; nf = 1u; }
+    else if (v == 1u) nf = r == REQ_SET ? 1u : r == REQ_CLEAR ? 0u : f;
+    else nf = 0u;
+    ok = C20_STORE(id, v, changed);
+    if ((ok & 1u) && nf != f) { c20_set_flag(nf); *changed = 1; }
+    C20->n_s++;
+    C20_LOG(2, r, in, v, f, nf, ok, *changed, c20_byte());
+    (void)in;
+    return ok;
+}
+/* U (lr = the UI call site, for the twin log) */
+__attribute__((used)) u32 c20_ui_get(u32 id, u64 lr) {
+    u32 v = C20_UI_GET(id), b, out = v;
+    if (id == C20_KIND && v == 1u) { b = c20_byte(); if (c20_row(b) && c20_flag(b)) out = 6u; }
+    (void)lr;
+#if RATE_LOG
+    if (active()) {
+        u64 key = (u64)id << 32 | (u32)lr; u32 n = C20->seen_n, k;
+        for (k = 0; k < n && k < C20_SEEN; k++) if (C20->seen[k] == key) break;
+        if (k == n && n < C20_SEEN) {                                 /* each (id, caller) once per power-on */
+            C20->seen[n] = key; C20->seen_n = n + 1u;
+            rl_put('Q', 3, id >> 24, v, out, id, (u32)lr, (u32)(lr >> 32), n + 1u, c20_byte());
+        }
+    }
+#endif
+    return out;
+}
+/* B */
+__attribute__((used)) u32 c20_ui_batch(const u32 *ids, u32 *vals, u32 n) {
+    u32 ok = C20_UI_BATCH(ids, vals, n), b = c20_byte();
+    if ((ok & 1u) && c20_row(b) && c20_flag(b))
+        for (u32 k = 0; k < n; k++) if (ids[k] == C20_KIND) { if (vals[k] == 1u) vals[k] = 6u; break; }
+    return ok;
+}
+/* V (w0 unused by the stock calculator as well; ctx = the derived service's change list) */
+__attribute__((used)) u32 c20_speed(u32 w0, u64 ctx) {
+    volatile const u32 *m = (volatile const u32 *)C20_MIRROR;
+    u32 mode = m[0x6cu / 4u], kind = m[0x80u / 4u], cur = m[0x874u / 4u];
+    volatile u32 iv[2];
+    C20->n_v++;
+    if (!c20_on(mode, kind)) {
+        C20_LOG(4, 0, cur, 0, mode, kind, C20->n_v, 0, 0);
+        return C20_SPEED_CALC(w0, ctx);
+    }
+    C20_LOG(4, 1, cur, 19, mode, kind, C20->n_v, m[0], 0);
+    if (m[0] == 1u && cur == 19u) return 1u;                         /* the stock calculator's "unchanged" case */
+    iv[0] = C20_SPEED_ID; iv[1] = 19u;                               /* (id, value) side by side, as the stock call */
+    return C20_DERIVED_PUT(1u, &iv[0], &iv[1], ctx) & 1u;
+}
+/* D1 (n = the caller's count): the stock table; the remembered position is corrected first when it is CH or C20. */
+__attribute__((used)) const c20_pos *c20_dial(u32 *n) {
+    const c20_pos *t = C20_DIAL_TABLE(n);
+    u32 b = c20_byte(), i = R32(C20_DIAL_POS), k = i, mode, kind, want;
+    if (!c20_row(b) || i >= *n || t[i].mode != 1u || (t[i].kind != 1u && t[i].kind != 6u)) return t;
+    mode = C20_DIAL_GET(C20_MODE); kind = C20_DIAL_GET(C20_KIND);
+    if (mode != 1u || kind != 1u) return t;
+    want = c20_flag(b) ? 6u : 1u;
+    for (k = 0; k < *n; k++) if (t[k].mode == 1u && t[k].kind == want && (t[k].usable & 0xffu)) break;
+    if (k < *n && k != i) *(volatile u32 *)C20_DIAL_POS = k;
+    C20_LOG(8, i, k, mode, kind, b, *n, 0, 0);
+    return t;
+}
+/* D2 */
+__attribute__((used)) u32 c20_dial_kind(u32 id) {
+    u32 v = C20_DIAL_GET(id);
+    return id == C20_KIND && c20_on(1u, v) ? 6u : v;
+}
+/* z8relbank, bank left: the kind its slot keeps (6 while C20 is active). */
+__attribute__((used)) u32 c20_bank_save(u32 kind, u32 mode) {
+    u32 k = c20_on(mode, kind) ? 6u : kind;
+    C20->n_bank++;
+    C20_LOG(5, mode, kind, k, c20_byte(), C20->n_bank, 0, 0, 0);
+    return k;
+}
+/* z8relbank, bank entered (continuous mode): the kind to queue for the slot's kind, given the current kind, | 0x100 when
+ * it must be queued (it differs, or only the C20 flag differs: CH <-> C20). Sets the request hook S applies at the
+ * commit (z8relbank calls the 0x0600010A rule itself, so R doesn't run). */
+__attribute__((used)) u32 c20_bank_restore(u32 kind, u32 mode, u32 cur) {
+    u32 b = c20_byte(), f = c20_flag(b), want = kind, wf = 0, q;
+    if (mode == 1u && c20_row(b) && (kind == 1u || kind == 6u)) {
+        want = 1u; wf = kind == 6u;
+        q = cur != want || f != wf;
+        if (q) C20->req = wf ? REQ_SET : REQ_CLEAR;
+    } else q = cur != kind;
+    C20->n_bank++;
+    C20_LOG(6, mode, kind, want, cur, q, f, wf, b);
+    (void)wf;
+    return want | (q ? 0x100u : 0u);
+}
+/* RAW extras page: the C20 row was toggled. Setting the kind again lets R / S bring the flag (and through it the CH
+ * speed and the screens) in line with the row: On with C15 chosen -> C20; Off -> the flag is cleared. */
+__attribute__((used)) void c20_row_changed(void) {
+    u32 k = HN_DS_GET(C20_KIND, HN_DS_FILE, 1);
+    C20->n_row++;
+    C20_LOG(7, k, c20_byte(), 0, C20->n_row, 0, 0, 0, 0);
+    if (k == 1u || k == 6u) C20_SET(C20_KIND, k);
+}
+__asm__(".pushsection .text.c20,\"ax\",%progbits\n"
+        ".globl c20_rule_entry\n.type c20_rule_entry,%function\n"
+        "c20_rule_entry:\n\tmovz w16, #0x010a\n\tmovk w16, #0x0600, lsl #16\n\tcmp w0, w16\n\tb.eq 1f\n"
+        "\tadd w16, w16, #2\n\tcmp w0, w16\n\tb.eq 1f\n"
+        "\tmovz x16, #0xa70c\n\tmovk x16, #0x410e, lsl #16\n\tbr x16\n"
+        "1:\tstp x29, x30, [sp, #-32]!\n\tstr x18, [sp, #16]\n\tbl c20_rule\n"
+        "\tldr x18, [sp, #16]\n\tldp x29, x30, [sp], #32\n\tret\n"
+        ".globl c20_store_entry\n.type c20_store_entry,%function\n"
+        "c20_store_entry:\n\tmovz w16, #0x010a\n\tmovk w16, #0x0600, lsl #16\n\tcmp w0, w16\n\tb.eq 2f\n"
+        "\tmovz x16, #0x5d6c\n\tmovk x16, #0x4101, lsl #16\n\tbr x16\n"
+        "2:\tstp x29, x30, [sp, #-32]!\n\tstr x18, [sp, #16]\n\tbl c20_store\n"
+        "\tldr x18, [sp, #16]\n\tldp x29, x30, [sp], #32\n\tret\n"
+        ".globl c20_ui_entry\n.type c20_ui_entry,%function\n"
+        "c20_ui_entry:\n\tmovz w16, #0x010a\n\tmovk w16, #0x0600, lsl #16\n\tcmp w0, w16\n\tb.eq 3f\n"
+#if RATE_LOG
+        "\tsub w17, w16, #2\n\tcmp w0, w17\n\tb.eq 3f\n"                      /* 0x06000108 */
+        "\tmov w17, #0x2126\n\tcmp w0, w17\n\tb.eq 3f\n"
+        "\tmov w17, #0x2107\n\tcmp w0, w17\n\tb.eq 3f\n"
+        "\tmov w17, #0x251c\n\tcmp w0, w17\n\tb.eq 3f\n"
+#endif
+        "\tmovz x16, #0x5ec8\n\tmovk x16, #0x410d, lsl #16\n\tbr x16\n"
+        "3:\tmov x1, x30\n\tstp x29, x30, [sp, #-32]!\n\tstr x18, [sp, #16]\n\tbl c20_ui_get\n"
+        "\tldr x18, [sp, #16]\n\tldp x29, x30, [sp], #32\n\tret\n"
+        ".globl c20_speed_entry\n.type c20_speed_entry,%function\n"
+        "c20_speed_entry:\n\tstp x29, x30, [sp, #-32]!\n\tstr x18, [sp, #16]\n\tbl c20_speed\n"
+        "\tldr x18, [sp, #16]\n\tldp x29, x30, [sp], #32\n\tret\n"
+        ".globl c20_batch_entry\n.type c20_batch_entry,%function\n"
+        "c20_batch_entry:\n\tstp x29, x30, [sp, #-32]!\n\tstr x18, [sp, #16]\n\tbl c20_ui_batch\n"
+        "\tldr x18, [sp, #16]\n\tldp x29, x30, [sp], #32\n\tret\n"
+        ".globl c20_dial_entry\n.type c20_dial_entry,%function\n"
+        "c20_dial_entry:\n\tstp x29, x30, [sp, #-32]!\n\tstr x18, [sp, #16]\n\tbl c20_dial\n"
+        "\tldr x18, [sp, #16]\n\tldp x29, x30, [sp], #32\n\tret\n"
+        ".globl c20_dial_kind_entry\n.type c20_dial_kind_entry,%function\n"
+        "c20_dial_kind_entry:\n\tstp x29, x30, [sp, #-32]!\n\tstr x18, [sp, #16]\n\tbl c20_dial_kind\n"
+        "\tldr x18, [sp, #16]\n\tldp x29, x30, [sp], #32\n\tret\n"
+        ".globl c20_row_entry\n.type c20_row_entry,%function\n"
+        "c20_row_entry:\n\tstp x29, x30, [sp, #-32]!\n\tstr x18, [sp, #16]\n\tbl c20_row_changed\n"
+        "\tldr x18, [sp, #16]\n\tldp x29, x30, [sp], #32\n\tret\n"
+        ".globl c20_bank_save_entry\n.type c20_bank_save_entry,%function\n"
+        "c20_bank_save_entry:\n\tstp x29, x30, [sp, #-32]!\n\tstr x18, [sp, #16]\n\tbl c20_bank_save\n"
+        "\tldr x18, [sp, #16]\n\tldp x29, x30, [sp], #32\n\tret\n"
+        ".globl c20_bank_restore_entry\n.type c20_bank_restore_entry,%function\n"
+        "c20_bank_restore_entry:\n\tstp x29, x30, [sp, #-32]!\n\tstr x18, [sp, #16]\n\tbl c20_bank_restore\n"
+        "\tldr x18, [sp, #16]\n\tldp x29, x30, [sp], #32\n\tret\n"
+        ".popsection\n");
+#endif /* C20A */
+/* h7: the pre-release time in ms (0 = HN42 off): C20 (v18; CH + the "Pre-capture on CH20" row until v17.4) +
+ * Pre-release burst 0.3 / 0.5 / 1 s. */
 static u32 hn_mode(void) {
 #if HN42_ANY_MODE
     return 300u;
 #else
     u32 pre;
-    if (!hn_switch()) return 0;
+#if C20A
+    if (!c20_on(HN_DS_GET(0x06000108u, HN_DS_FILE, 1), HN_DS_GET(0x0600010Au, HN_DS_FILE, 1))) return 0;
+#else
     if (HN_DS_GET(0x06000108u, HN_DS_FILE, 1) != 1u || HN_DS_GET(0x0600010Au, HN_DS_FILE, 1) != 1u) return 0;
+#endif
     pre = HN_DS_GET(0x02001C11u, HN_DS_FILE, 1);
     return pre == 1u ? 300u : pre == 2u ? 500u : pre == 3u ? 1000u : 0u;
 #endif
@@ -938,9 +1265,8 @@ __asm__(".pushsection .text.hnline,\"ax\",%progbits\n"
         "hn_tick_entry:\n\tstp x29, x30, [sp, #-32]!\n\tstr x18, [sp, #16]\n\tbl hn_tick\n"
         "\tldr x18, [sp, #16]\n\tldp x29, x30, [sp], #32\n\tret\n"
         ".popsection\n");
-/* v17.0: the RAW extras row "CH: half-press burst", v17.1 "Pre-capture on CH20" (HN29 byte bit 2 set = Off; never
- * written = On). */
-__attribute__((unused)) static int hn_switch(void) { u32 b = R8(HN_SWITCH); return !(b & 0x80u) || !(b & 0x04u); }
+/* v17.0..v17.4: the RAW extras row "CH: half-press burst" / "Pre-capture on CH20" (HN29 byte bit 2 set = Off) switched
+ * HN42 in CH. v18: the row is gone and C20 is the switch (hn_mode); bit 2 is left as written and not read. */
 /* v17.1, HN43: deferred card flush for CH files (Fast card writes On). The per-file NVMe Flush of a CH file is skipped
  * (z8nvme's HN29 FD path, writer mark 9) only while a LATER photo of this session is already taken: CSC's photo-done
  * events (0x040d0017, one per still) are counted against the photos reaching the writer (one per file number, RAW and
@@ -1121,5 +1447,9 @@ __asm__(".pushsection .text.entry,\"ax\",%progbits\n"
 #if HN42
         "  b hn_gate\n"                   /* +0x2c HN42 writer gate (h6/h7, v17.0) */
         "  .word 0x32344e48\n"           /* +0x30 'HN42' */
+#if C20A
+        "  b c20_row_entry\n"             /* +0x34 v18: the RAW extras C20 row was toggled */
+        "  .word 0x41303243\n"           /* +0x38 'C20A' */
+#endif
 #endif
         ".popsection\n");
