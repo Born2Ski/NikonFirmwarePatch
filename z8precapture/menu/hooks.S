@@ -121,7 +121,9 @@ raw_menu_size_alt:
 // firmware wrote reads On). v17.0..v17.4 had bit 8, Pre-capture on CH20 (HN42), in bit 2 of that byte; v18 drops the
 // row (C20 switches HN42) and clears that bit on the byte's next write. v18: bit 6 of the 0xA03D732A5 byte (written
 // byte only) is "C20 chosen", kept by z8nvme (C20 = CH 20 + HN42); a toggle here keeps it, and toggling the C20 row
-// calls z8nvme's c20_row_changed so the stored release mode follows the row.
+// calls z8nvme's c20_row_changed so the stored release mode follows the row. v19: row item 8 is Bird model from card
+// (HN46, z8nvme; shown only with z8nvme): not a saved bit, its state comes from z8nvme (bird_now) and is Off after every
+// power-on.
 #ifndef TURBO_DEFAULT
 #define TURBO_DEFAULT 0
 #endif
@@ -210,8 +212,11 @@ extras_toggle:
     ldr w9,[x9,#0x18]
     mov w10,#ITEM_BASE
     sub w12,w9,w10
+    cmp w12,#9
+    b.eq 10f
+    b.hi 9f
     cmp w12,#8
-    b.hs 9f
+    b.eq 8f
     bl extras_bits
     mov w10,#1
     lsl w10,w10,w12
@@ -226,6 +231,10 @@ extras_toggle:
     movz x8,#0x32a6
     movk x8,#0x03d7,lsl #16
     movk x8,#0xa,lsl #32
+    ldrb w10,[x8]                   // q6: a written byte keeps bit 3 (Detection 60/s saved, z8nvme HN48)
+    tbz w10,#7,6f
+    and w10,w10,#8
+    orr w11,w11,w10
     b 6f
 5:  and w11,w13,#0x3f
     orr w11,w11,#0x80
@@ -256,8 +265,38 @@ extras_toggle:
     mov x0,x19
     ldp x19,x30,[sp],#16
     b original_40512068
+8:  bl bird_now                     // HN46 Bird model from card: z8nvme loads or restores the network and
+    eor w0,w0,#1                    // reports the state that results; nothing is saved
+    movz x8,#0x2040
+    movk x8,#0x40a1,lsl #16
+    blr x8
+    mov w1,w0
+    mov x0,x19
+    ldp x19,x30,[sp],#16
+    b original_40512068
+10: bl rate_now                    // HN48 Detection 60/s (1-frame states); q6: saved in bit 3 of byte 0xA03D732A6
+    eor w0,w0,#1
+    movz x8,#0x2058
+    movk x8,#0x40a1,lsl #16
+    blr x8
+    mov w1,w0
+    mov x0,x19
+    ldp x19,x30,[sp],#16
+    b original_40512068
 9:  ldp x19,x30,[sp],#16
     ret
+
+// w0 = 1 if detection 60/s is On (z8nvme table +0x5c).
+rate_now:
+    movz x8,#0x205c
+    movk x8,#0x40a1,lsl #16
+    br x8
+
+// w0 = 1 if the card's bird network is active (z8nvme table +0x44). Only called from the RAW extras page.
+bird_now:
+    movz x8,#0x2044
+    movk x8,#0x40a1,lsl #16
+    br x8
 
 // State 0x30 refresh callback (x0 = the menu): set each row's switch, as the stock refresh callbacks do
 // (0x4050A6F0(menu, item, 0x4BA7) -> node, 0x405121E4(node, on)). The state's own refresh (0x405DB3C4) only serves its
@@ -270,7 +309,18 @@ extras_refresh:
     mov x19,x0
     bl extras_sync
     mov w20,w0
-    mov w21,wzr
+    movz x8,#0x2048                 // z8nvme built in (photo/RAW selections): 'HN46'
+    movk x8,#0x40a1,lsl #16
+    ldr w8,[x8]
+    movz w9,#0x4e48
+    movk w9,#0x3634,lsl #16
+    cmp w8,w9
+    b.ne 3f
+    bl bird_now
+    orr w20,w20,w0,lsl #8
+    bl rate_now
+    orr w20,w20,w0,lsl #9
+3:  mov w21,wzr
 1:  mov w8,#ITEM_BASE
     add w1,w8,w21
     mov w2,#0x4ba7
@@ -281,7 +331,7 @@ extras_refresh:
     and w1,w1,#1
     bl original_405121E4
 2:  add w21,w21,#1
-    cmp w21,#8
+    cmp w21,#10
     b.lo 1b
     ldr x21,[sp,#32]
     ldp x19,x20,[sp,#16]
@@ -347,8 +397,8 @@ c20_pre:
 c20_pair:
     .hword 2714, 2670
 
-// Page rows (Fast card writes last: the page lists 7 rows without z8nvme, 8 with it (v18: the Pre-capture on CH20 row is
-// gone, C20 switches HN42); 44 bytes each, the stock switch row of "DX crop alert": label, no help, switch style 0x20901005 with
+// Page rows (Fast card writes and Bird model from card last: the page lists 7 rows without z8nvme, 9 with it (v18: the
+// Pre-capture on CH20 row is gone, C20 switches HN42; v19: Bird model from card); 44 bytes each, the stock switch row of "DX crop alert": label, no help, switch style 0x20901005 with
 // resource 0x1326) and their row-table pointers (all the page's own table 0x43E34940, rewritten by sites.py).
 .balign 4
 .global extras_rows
@@ -361,7 +411,9 @@ extras_rows:
     .word 3255, 0xffff, 0xffff, 0, 0x20901005, 0x1326, ITEM_BASE + 4, 0x40004, 0xffffffff, 0xffffffff, 2   // Bank: pre-release
     .word 3258, 0xffff, 0xffff, 0, 0x20901005, 0x1326, ITEM_BASE + 7, 0x40004, 0xffffffff, 0xffffffff, 2   // Continue when buffer full (HN35)
     .word 3257, 0xffff, 0xffff, 0, 0x20901005, 0x1326, ITEM_BASE + 6, 0x40004, 0xffffffff, 0xffffffff, 2   // Fast card writes (HN29)
+    .word 3260, 0xffff, 0xffff, 0, 0x20901005, 0x1326, ITEM_BASE + 8, 0x40004, 0xffffffff, 0xffffffff, 2   // Bird model from card (HN46)
+    .word 3261, 0xffff, 0xffff, 0, 0x20901005, 0x1326, ITEM_BASE + 9, 0x40004, 0xffffffff, 0xffffffff, 2   // Detection 60/s (HN48)
 .balign 8
 .global extras_events
 extras_events:
-    .quad 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940
+    .quad 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940

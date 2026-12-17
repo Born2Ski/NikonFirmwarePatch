@@ -133,6 +133,8 @@ def compose(eg, features, compiler='clang', code_source='prebuilt', *, check_rec
             for e in nvme_edits(eg,code_nv,meta_nv['symbols']):img.put(e['offset'],e['new'],e['purpose'],expect=e['old'])
             detail['fast-card-writes']=dict(code_bytes=len(code_nv),switch='RAW extras row, byte 0xa03d732a6, default On')
             sy_nv=meta_nv['symbols']
+            detail['bird-model-from-card']=dict(hn46='bird_set' in sy_nv,switch='RAW extras row, not saved: Off after every '
+                                                'power-on; On loads Z8BIRD.BIN from the card into working memory')
             c20_alias='c20_rule_entry' in sy_nv
             detail['ch-half-press-burst']=dict(hn42='hn_line_entry' in sy_nv,
                                                switch=('C20 (v18): the C15 slot with the RAW extras C20 row On = CH 20 + HN42, '

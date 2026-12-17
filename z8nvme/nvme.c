@@ -826,6 +826,7 @@ typedef struct {
     hn_q q[HN_PQ];
     u32 fd_arm, fd_done, fd_seen, fd_key, t_done, t_seen, fd_wait_n, fd_now_n;          /* v17.1: HN43 */
     u32 fd_cut_n, hq_quiet_n, hq_loud_n;                                                 /* v17.3: HN44, HN45 */
+    u32 snd, t_snd;                                                                      /* k3: let-go sound (option C) */
 } hn_t;
 /* h6: RAM alias of 0x40A1B000..0x40A1D2xx (free in the stock image, checked by z8nvme/patcher.py; z8's HN37 block was
  * here). Survives a standby wake like the log (R4); cleared by a cold boot (block 1 copy). */
@@ -1330,8 +1331,9 @@ static u32 hn_fd_more(void) {
  * (rl_event). Before HN42 starts only the event number is compared; at the half-press (the first real one of the
  * session) an old state is cleared and HN42 may start; at each photo-done (only during a burst) the photo is queued and
  * the release decision / time-limit stop run (the GUI tick does both too). */
+static void rate_half(void);                                   /* HN48 (detrate.inc): saved Detection 60/s */
 static void hn_ev(u32 ev) {
-    if (ev == EV_HALF_ON) { hn_fd_arm(); hn_clear(); hn_start(); }
+    if (ev == EV_HALF_ON) { hn_fd_arm(); hn_clear(); hn_start(); rate_half(); }
     else if (ev == EV_PHOTO_DONE) { hn_fd_photo(); hn_photo(); hn_task(); }
 }
 /* v17.3, HN45: the half-press phase of an HN42 burst looks like C-mode pre-capture (CH20_PRECAPTURE_UI.md).
@@ -1360,26 +1362,65 @@ static u32 hn_phase(void) {
  * 0xa03bc6fc0 and only the task's play path re-arms it (0x40f9cb00 -> 0x40f9d0f8), the silent path doesn't, and the
  * burst-end stop (bit 2) is skipped when the last still was silent (0xa03bc7016). Before the first full press no loop
  * is running (the previous burst's end stopped it), so quiet stills there are what stock silent mode does.
+ * k3: see hn_snd_act (option C) for the stills after a full press.
  * Twin log 'N' 14 per still: b 1 = quiet, c phase (0 none / 1 buffering / 2 full press held); v state, CSC full copy,
  * line register, full-press edges in the session, quiet / loud stills since the session's half-press. */
-static u32 hn_quiet(void) {
-    volatile hn_t *H; u32 s;
-    if (!(R32(CSC_HALF) & 1u)) return 0;
-    H = HN; s = H->state;
-    if ((s & 0xffff0000u) != HN_MAG || !hn_ours(hn_now())) return 0;
-    return HN_CUR->e_n == 0u;
+/* k3, option C (CH20_PRECAPTURE_UI.md section 3, user 2026-12-17): after a full press, the stills while it is not held sound
+ * and flash no more, as stock C30 after its let-go, and buffering goes on. The first such still after a loud one posts Nikon's
+ * burst-end sound 0x40f9cd54(0) instead of its shot (the sound task stops the loop and plays the closing sound; from the same
+ * task and after the last loud shot, so it cannot overtake it); later ones post nothing at all, so the sound task never gets
+ * a silent shot after loud ones (no loop-end timer stop, no 0xa03bc7016: the v17.3 hang cannot arise). The burst end itself
+ * (0x40f6e174, hn_end_arg) then gets arg 1 = Nikon's "no closing sound". HN->snd: SND_LOUD = a loud shot was posted since the
+ * last end, SND_END = the end was posted; t_snd = its time. Older than HN_SND_FRESH (or ahead of the counter: an earlier
+ * power-on) = not this burst's. Stills of no live session read only snd (one word) unless it says SND_END. */
+#define SND_LOUD (HN_MAG | 0x10u)
+#define SND_END (HN_MAG | 0x11u)
+#define HN_SND_FRESH 1500000u           /* 1 s in hn_now ticks */
+static int hn_snd_fresh(u32 now) { return now - HN->t_snd < HN_SND_FRESH; }
+/* 0 = stock (no live session), 1 = before the session's first full press (play flag 0), 2 = after a full press, not held, or
+ * a still of a stopped session after the end post (no sound, no indicator), 3 = full press held (stock, loud). */
+static u32 hn_snd_kind(void) {
+    volatile hn_t *H = HN; u32 s, now;
+    if (R32(CSC_HALF) & 1u) {
+        s = H->state; now = hn_now();
+        if ((s & 0xffff0000u) == HN_MAG && hn_ours(now)) {
+            volatile hn_s *Se = HN_CUR;
+            if (Se->e_n == 0u) return 1u;
+            return hn_inwin(Se, now) ? 3u : 2u;
+        }
+    }
+    if (H->snd != SND_END) return 0;
+    return hn_snd_fresh(hn_now()) ? 2u : 0u;
 }
-__attribute__((used)) u32 hn_snd_quiet(void) {
-    u32 q = hn_quiet();
+/* The per-shot sound call (hn_snd_entry): 0 = Nikon's shot post as it is, 1 = with play flag 0, 2 = Nikon's burst-end post
+ * 0x40f9cd54(0) instead, 3 = nothing. */
+__attribute__((used)) u32 hn_snd_act(void) {
+    volatile hn_t *H = HN; u32 k = hn_snd_kind(), a = 0, now;
+    if (k == 1u) a = 1u;
+    else if (k == 3u) { now = hn_now(); H->snd = SND_LOUD; H->t_snd = now; }
+    else if (k == 2u) {
+        now = hn_now(); a = 3u;
+        if (H->snd == SND_LOUD && hn_snd_fresh(now)) { H->snd = SND_END; a = 2u; }
+        if (H->snd == SND_END) H->t_snd = now;
+    }
 #if RATE_LOG
-    u32 ph = hn_phase();
-    if (ph) { if (q) HN->hq_quiet_n++; else HN->hq_loud_n++; }
-    HN_PUT('N', 14, q, ph, ph ? HN->state : 0u, R32(CSC_FULL), R32(LINE_REG), ph ? HN_CUR->e_n : 0u,
-           ph ? HN->hq_quiet_n : 0u, ph ? HN->hq_loud_n : 0u);
+    if (k) { if (a) HN->hq_quiet_n++; else HN->hq_loud_n++; }
+    HN_PUT('N', 14, a != 0u, hn_phase(), k ? HN->state : 0u, R32(CSC_FULL), R32(LINE_REG), k ? HN_CUR->e_n : 0u,
+           k ? HN->hq_quiet_n : 0u, k ? HN->hq_loud_n : 0u);
 #endif
-    return q;
+    return a;
 }
-__attribute__((used)) u32 hn_blk_quiet(void) { return hn_quiet(); }
+/* The per-shot indicator call (hn_blk_entry): 1 = none (type 0, Nikon's path when the indicator is off), 0 = Nikon's. */
+__attribute__((used)) u32 hn_blk_quiet(void) { u32 k = hn_snd_kind(); return k == 1u || k == 2u; }
+/* The burst-end sound call 0x40f6e174 (hn_end_entry), a = its arg: 1 if the end was already posted at the let-go. Reads one
+ * word (snd) and returns a unchanged unless it is ours; clears it (the next burst starts clean). */
+__attribute__((used)) u32 hn_end_arg(u32 a) {
+    volatile hn_t *H = HN; u32 s = H->snd;
+    if ((s & 0xffff0000u) != HN_MAG) return a;
+    if (s == SND_END && hn_snd_fresh(hn_now())) a = 1u;
+    H->snd = 0;
+    return a;
+}
 /* (2) Pre-capture icon (shooting display): the UI wrapper 0x403ec2d8 asks CaptureService's 0x40f7afec (via the thunk
  * 0x40fba274; `bl` at 0x403ec2dc, the only call) for the icon state: 0 none, 1 PRE + "!", 2 white PRE, 3 PRE + green
  * dot, 4 green dot + blinking PRE (emulator, forced values); non-zero only in C modes (0 during their burst). In CH
@@ -1395,11 +1436,13 @@ __attribute__((used)) u32 hn_icon(void) {
 __asm__(".pushsection .text.hnquiet,\"ax\",%progbits\n"
         ".globl hn_snd_entry\n.type hn_snd_entry,%function\n"
         "hn_snd_entry:\n\tstp x29, x30, [sp, #-112]!\n\tstp x0, x1, [sp, #16]\n\tstp x2, x3, [sp, #32]\n"
-        "\tstp x4, x5, [sp, #48]\n\tstp x6, x7, [sp, #64]\n\tstp x8, x18, [sp, #80]\n\tbl hn_snd_quiet\n\tmov w16, w0\n"
+        "\tstp x4, x5, [sp, #48]\n\tstp x6, x7, [sp, #64]\n\tstp x8, x18, [sp, #80]\n\tbl hn_snd_act\n\tmov w16, w0\n"
         "\tldp x0, x1, [sp, #16]\n\tldp x2, x3, [sp, #32]\n\tldp x4, x5, [sp, #48]\n\tldp x6, x7, [sp, #64]\n"
         "\tldp x8, x18, [sp, #80]\n\tldp x29, x30, [sp], #112\n"
-        "\tcbz w16, 1f\n\tstrb wzr, [x0, #8]\n"
+        "\tcbz w16, 1f\n\tcmp w16, #2\n\tb.eq 3f\n\tb.hi 4f\n\tstrb wzr, [x0, #8]\n"
         "1:\tmovz x16, #0xcccc\n\tmovk x16, #0x40f9, lsl #16\n\tbr x16\n"
+        "3:\tmov w0, wzr\n\tmovz x16, #0xcd54\n\tmovk x16, #0x40f9, lsl #16\n\tbr x16\n"   /* k3: burst-end sound instead */
+        "4:\tret\n"                                                                          /* k3: no post */
         ".globl hn_blk_entry\n.type hn_blk_entry,%function\n"
         "hn_blk_entry:\n\tstp x29, x30, [sp, #-112]!\n\tstp x0, x1, [sp, #16]\n\tstp x2, x3, [sp, #32]\n"
         "\tstp x4, x5, [sp, #48]\n\tstp x6, x7, [sp, #64]\n\tstp x8, x18, [sp, #80]\n\tbl hn_blk_quiet\n\tmov w16, w0\n"
@@ -1410,6 +1453,12 @@ __asm__(".pushsection .text.hnquiet,\"ax\",%progbits\n"
         ".globl hn_icon_entry\n.type hn_icon_entry,%function\n"
         "hn_icon_entry:\n\tstp x29, x30, [sp, #-32]!\n\tstr x18, [sp, #16]\n\tbl hn_icon\n"
         "\tldr x18, [sp, #16]\n\tldp x29, x30, [sp], #32\n\tret\n"
+        ".globl hn_end_entry\n.type hn_end_entry,%function\n"                              /* k3: burst-end sound call */
+        "hn_end_entry:\n\tstp x29, x30, [sp, #-112]!\n\tstp x0, x1, [sp, #16]\n\tstp x2, x3, [sp, #32]\n"
+        "\tstp x4, x5, [sp, #48]\n\tstp x6, x7, [sp, #64]\n\tstp x8, x18, [sp, #80]\n\tbl hn_end_arg\n\tmov w16, w0\n"
+        "\tldp x0, x1, [sp, #16]\n\tldp x2, x3, [sp, #32]\n\tldp x4, x5, [sp, #48]\n\tldp x6, x7, [sp, #64]\n"
+        "\tldp x8, x18, [sp, #80]\n\tldp x29, x30, [sp], #112\n"
+        "\tmov w0, w16\n\tmovz x16, #0xcd54\n\tmovk x16, #0x40f9, lsl #16\n\tbr x16\n"
         ".popsection\n");
 #if !RATE_LOG
 __attribute__((used)) void hn_csc_event(u64 ev) { hn_ev((u32)ev); }
@@ -1425,6 +1474,19 @@ __asm__(".pushsection .text.hnev,\"ax\",%progbits\n"
         ".popsection\n");
 #endif
 #endif /* HN42 */
+
+/* v19: HN46 "Bird model from card" (birdmodel.inc). Its table entries follow C20A's, and its file buffer lies where the
+ * HN36 test log keeps its ring: a log twin needs another buffer first (and more code room: 0x40A12000..0x40A1A000). */
+#if !C20A
+#error "HN46: the table entries at +0x40 follow the C20A ones"
+#endif
+#if RATE_LOG
+#error "HN46: buffer at 0x40A20000 overlaps the HN36 log"
+#endif
+#include "birdmodel.inc"
+#include "detrate.inc"               /* HN48 Detection 60/s */
+#include "grayjpeg.inc"
+#include "c20turbo.inc"              /* HN49 Turbo RAW for C20 */
 
 __asm__(".pushsection .text.entry,\"ax\",%progbits\n"
         ".globl nvme_table\n"
@@ -1452,4 +1514,14 @@ __asm__(".pushsection .text.entry,\"ax\",%progbits\n"
         "  .word 0x41303243\n"           /* +0x38 'C20A' */
 #endif
 #endif
+        "  .word 0\n"                   /* +0x3c free */
+        "  b bird_set\n"                /* +0x40 HN46 bird model row: toggle (w0 = want) -> w0 = state */
+        "  b bird_state\n"              /* +0x44 */
+        "  .word 0x36344e48\n"          /* +0x48 'HN46' */
+        "  ret\n  ret\n  .word 0\n"     /* +0x4c..+0x54: the AF timing log of the test builds (HN47), not built in */
+        "  b rate_set\n"                /* +0x58 HN48 detection 60/s row: toggle (w0 = want) -> w0 = state */
+        "  b rate_state\n"              /* +0x5c */
+        "  .word 0x38344e48\n"          /* +0x60 'HN48' */
+        "  b ct_skip\n"                 /* +0x64 HN49 Turbo RAW for C20: w0 = 1 if photo x0 = R is a skipped one */
+        "  .word 0x39344e48\n"          /* +0x68 'HN49' */
         ".popsection\n");

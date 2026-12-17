@@ -139,9 +139,28 @@ def edits(eg, code, symbols):
             return struct.pack('<I', 0x94000000 | (d & 0x3FFFFFF))
         for va, stock, sym, what in ((0x40F6CFF0, 0x40F9CCCC, 'hn_snd_entry', 'per-shot shutter-sound call'),
                                      (0x40F6D074, 0x40F9B780, 'hn_blk_entry', 'per-shot release-indicator call'),
-                                     (0x403EC2DC, 0x40FBA274, 'hn_icon_entry', 'UI pre-capture icon state call')):
+                                     (0x403EC2DC, 0x40FBA274, 'hn_icon_entry', 'UI pre-capture icon state call'),
+                                     (0x40F6E174, 0x40F9CD54, 'hn_end_entry', 'k3: burst-end shutter-sound call')):
             t = int(symbols[sym]['va'], 16)
             put(va, bl_(va, t), bl_(va, stock), 'HN45: %s %s -> %s' % (what, hex(stock), sym))
+    # HN46 (v19): no site of its own; the RAW extras row calls table +0x40 / +0x44 (z8precapture/menu/hooks.S)
+    require('bird_set' in symbols and code[0x48:0x4C] == b'HN46', 'z8nvme: HN46 bird model table entries')
+    require('rl_frame_msg' not in symbols, 'z8nvme: HN46 buffer overlaps the HN36 log')
+    require(not any(eg[0x40A20000 - BASE:0x40A33000 - BASE]), 'z8nvme: HN46 buffer area (RAM alias of 0x40A20000) not free')
+    # HN48 detection 60/s: the request function's call of the state selector, see detrate.inc
+    require('af_set' not in symbols and 'probe_run' not in symbols, 'z8nvme: the AF timing log is for test builds only')
+    require('rate_set' in symbols and code[0x60:0x64] == b'HN48', 'z8nvme: HN48 table entries')
+    require(not any(eg[0x40A32F00 - BASE:0x40A32F40 - BASE]), 'z8nvme: HN48 state (RAM alias of 0x40A32F00) not free')
+    va = 0x410FA1BC; t = int(symbols['rate_sel_entry']['va'], 16)
+    bl48 = lambda to: struct.pack('<I', 0x94000000 | (((to - va) // 4) & 0x3FFFFFF))
+    put(va, bl48(t), bl48(0x410F9EC4), 'HN48 detection 60/s: state selector call in the subject-search request -> rate_sel_entry')
+    # HN49 Turbo RAW for C20 (C20_TURBO_RAW.md): the preparation job's call and the second pass of the two still pipelines
+    require('ct_pass2' in symbols and code[0x68:0x6C] == b'HN49', 'z8nvme: HN49 table entries')
+    t = int(symbols['ct_prep_entry']['va'], 16)
+    put(0x40EA9BB8, struct.pack('<I', 0x94000000 | (((t - 0x40EA9BB8) // 4) & 0x3FFFFFF)),
+        struct.pack('<I', 0x94000000 | (((0x40E87C54 - 0x40EA9BB8) // 4) & 0x3FFFFFF)), 'HN49: preparation job call 0x40e87c54 -> ct_prep_entry')
+    for va in (0x44F35198, 0x44F49698):
+        put(va, struct.pack('<Q', int(symbols['ct_pass2']['va'], 16)), struct.pack('<Q', 0x40EAAFC0), 'HN49: second pass of the still pipeline -> ct_pass2')
     if 'c20_rule_entry' in symbols:           # v18 (c20a): C20 = CH 20 + HN42; CH stays stock (C20_CH20_ALIAS.md)
         require('hn_line_entry' in symbols, 'z8nvme: C20 needs HN42')
         require(code[0x38:0x3C] == b'C20A', 'z8nvme: C20 table entry')
