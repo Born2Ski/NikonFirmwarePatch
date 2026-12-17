@@ -17,7 +17,7 @@ MENU = 'pre-capture RAW recording menu'
 # switch rows (hooks.S: extras_rows, extras_toggle, extras_refresh). Every record changed here is referenced only by
 # state 0x30 (its page, layout, callbacks and first row table).
 EXTRAS = 'pre-capture RAW extras menu'
-EXTRAS_STRINGS = (3250, 12)         # z8patch.shared.STRING_IDS['raw-extras']: Turbo RAW, RAW extras, DX lens: FX area,
+EXTRAS_STRINGS = (3250, 13)         # z8patch.shared.STRING_IDS['raw-extras']: Turbo RAW, RAW extras, DX lens: FX area,
                                     # C20, Bank: release mode, Bank: pre-release, Turbo RAW review, Fast card writes,
                                     # Continue when buffer full (HN35), page title with the version (v18; until v17.4
                                     # Pre-capture on CH20, HN42), Bird model from card (HN46, v19)
@@ -26,7 +26,7 @@ TITLE, C20_LABEL, C15_LABEL = 3251, 3253, 2371
 # ("RAW extras 19.0 log" in a log twin); Photo shooting menu row 2 keeps "RAW extras" (TITLE). Bump with the
 # CHANGELOG and the photo-tools-vNN.N tag.
 PHOTO_TOOLS_VERSION = '19.0'
-PHOTO_TOOLS_TITLE = 'RAW extras ' + PHOTO_TOOLS_VERSION + ' beta 2'
+PHOTO_TOOLS_TITLE = 'RAW extras ' + PHOTO_TOOLS_VERSION
 PAGE_TITLE = 3259
 PHOTO_ROWS, EXTRAS_ROW, PLAIN_ROW = 0x43DCF790, 2, 46   # row 46: Auto capture, a no-value row (pixel shift's row 45 too)
 ROW_STOCK = (0x43A, 0xFFFF, 0xFFFF, 0, 0x101041, 0xB44, 0x2CAA, 0x40004, 0xFFFFFFFF, 0xFFFFFFFF, 2)
@@ -58,11 +58,11 @@ C20_SITES = (
 )
 EXTRAS_TEXT = {     # labels only (no help text): the shared text area is small with every group selected
     'en': ('Turbo RAW', 'RAW extras', 'DX lens: FX area', None, 'Bank: release mode', 'Bank: pre-release',
-           'Turbo RAW review', 'Fast card writes', 'Continue when buffer full', PHOTO_TOOLS_TITLE, 'Bird model from card', 'Detection 60/s'),
+           'Turbo RAW review', 'Fast card writes', 'Continue when buffer full', PHOTO_TOOLS_TITLE, 'Bird model from card', 'Zoomed look', 'Detection 60/s'),
     'zh-CN': ('Turbo RAW', 'RAW extras', 'DX 镜头：FX 区域', None, '拍摄菜单库：释放模式', '拍摄菜单库：预拍选项',
-              'Turbo RAW 播放', '存储卡快速写入', '缓冲区满时继续拍摄', PHOTO_TOOLS_TITLE, '使用存储卡中的鸟类模型', 'Detection 60/s'),   # Chinese translated by AI from the English, with the camera's own terms
+              'Turbo RAW 播放', '存储卡快速写入', '缓冲区满时继续拍摄', PHOTO_TOOLS_TITLE, '使用存储卡中的鸟类模型', 'Zoomed look', 'Detection 60/s'),   # Chinese translated by AI from the English, with the camera's own terms
     'zh-TW': ('Turbo RAW', 'RAW extras', 'DX 鏡頭：FX 區域', None, '拍攝選單庫：快門釋放模式', '拍攝選單庫：預先釋放捕捉',
-              'Turbo RAW 播放', '記憶卡快速寫入', '緩衝區滿時繼續拍攝', PHOTO_TOOLS_TITLE, '使用記憶卡中的鳥類模型', 'Detection 60/s'),
+              'Turbo RAW 播放', '記憶卡快速寫入', '緩衝區滿時繼續拍攝', PHOTO_TOOLS_TITLE, '使用記憶卡中的鳥類模型', 'Zoomed look', 'Detection 60/s'),
 }
 LANGUAGES, TABLE_DIR, BLOB_DIR, FAMILY_STRING, STOCK_ENTRIES = 36, 0x311C5A0, 0x387AF58, 2222, 3137
 
@@ -160,7 +160,7 @@ def apply(image, code, entries, photo=False, fast=False):
             struct.unpack_from('<4Q', page29) == (0x80001000, LAYOUT_29, 0x43DD28D0, 0x43DD2928), 'RAW extras: page records')
     page = bytearray(page29)
     struct.pack_into('<3Q', page, 8, LAYOUT_30, entries['extras_rows'], entries['extras_events'])
-    rows = 10 if fast else 7
+    rows = 11 if fast else 7
     struct.pack_into('<H', page, 0x20, rows)
     yield PAGE_30 - INIT_VA + INIT_EG + B, bytes(page30), bytes(page), EXTRAS + f': state 0x30 page record ({rows} switch rows)'
     # Layout: state 0x29's three resources, title PHOTO_TOOLS_TITLE (string PAGE_TITLE; v18).

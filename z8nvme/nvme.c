@@ -1485,6 +1485,7 @@ __asm__(".pushsection .text.hnev,\"ax\",%progbits\n"
 #endif
 #include "birdmodel.inc"
 #include "detrate.inc"               /* HN48 Detection 60/s */
+#include "zoom.inc"                  /* HN51 Zoomed look */
 #include "grayjpeg.inc"
 #include "c20turbo.inc"              /* HN49 Turbo RAW for C20 */
 
@@ -1518,7 +1519,9 @@ __asm__(".pushsection .text.entry,\"ax\",%progbits\n"
         "  b bird_set\n"                /* +0x40 HN46 bird model row: toggle (w0 = want) -> w0 = state */
         "  b bird_state\n"              /* +0x44 */
         "  .word 0x36344e48\n"          /* +0x48 'HN46' */
-        "  ret\n  ret\n  .word 0\n"     /* +0x4c..+0x54: the AF timing log of the test builds (HN47), not built in */
+        "  b zm_set\n"                  /* +0x4c HN51 Zoomed look row: toggle (w0 = want) -> w0 = state */
+        "  b zm_state\n"                /* +0x50 */
+        "  .word 0x31354e48\n"          /* +0x54 'HN51' */
         "  b rate_set\n"                /* +0x58 HN48 detection 60/s row: toggle (w0 = want) -> w0 = state */
         "  b rate_state\n"              /* +0x5c */
         "  .word 0x38344e48\n"          /* +0x60 'HN48' */

@@ -154,6 +154,19 @@ def edits(eg, code, symbols):
     va = 0x410FA1BC; t = int(symbols['rate_sel_entry']['va'], 16)
     bl48 = lambda to: struct.pack('<I', 0x94000000 | (((to - va) // 4) & 0x3FFFFFF))
     put(va, bl48(t), bl48(0x410F9EC4), 'HN48 detection 60/s: state selector call in the subject-search request -> rate_sel_entry')
+    # HN51 zoomed look (v19.0 beta 3, ZOOM_LOOK_PLAN.md step 4): calls the stock code makes anyway, see zoom.inc
+    require('zm_send_entry' in symbols and code[0x54:0x58] == b'HN51', 'z8nvme: HN51 table entries')
+    require(not any(eg[0x40A33000 - BASE:0x40A34000 - BASE]), 'z8nvme: HN51 state (RAM alias of 0x40A33000) not free')
+    def br51(at, to, link):
+        d = (to - at) // 4
+        require(-(1 << 25) <= d < (1 << 25), 'z8nvme: branch range at ' + hex(at))
+        return struct.pack('<I', (0x94000000 if link else 0x14000000) | (d & 0x3FFFFFF))
+    for va, old, sym, link, what in ((0x40FEA4D4, 0x40FE73C8, 'zm_send_entry', False, 'bird job sender (tail call)'),
+                                     (0x40FE752C, 0x40C9A38C, 'zm_alloc_entry', True, 'bird job work-area allocation'),
+                                     (0x40FEA228, 0x40FE76A8, 'zm_res_entry', True, 'bird result, first call'),
+                                     (0x40FEA288, 0x40FE76A8, 'zm_res_entry', True, 'bird result, second call'),
+                                     (0x40FE9E8C, 0x40FEEDF4, 'zm_ctrl_entry', True, 'subject controller (AF-area code, AF area, mode)')):
+        put(va, br51(va, int(symbols[sym]['va'], 16), link), br51(va, old, link), 'HN51 zoomed look: %s -> %s' % (what, sym))
     # HN49 Turbo RAW for C20 (C20_TURBO_RAW.md): the preparation job's call and the second pass of the two still pipelines
     require('ct_pass2' in symbols and code[0x68:0x6C] == b'HN49', 'z8nvme: HN49 table entries')
     t = int(symbols['ct_prep_entry']['va'], 16)

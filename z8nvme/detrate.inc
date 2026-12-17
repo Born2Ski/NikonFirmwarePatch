@@ -18,6 +18,7 @@
  * Session check (q8; q6/q7 crashed after a start-up): RT lies in the RAM alias, which survives the power switch off/on (standby
  * wake), while the counter restarts at every start. Every live-view frame notes the counter; a counter that went back, or no
  * live-view frame for more than 2 s (menus, playback), makes the row inactive again (stock states) until the next half-press
+ * (v19.0 beta 3: RT->active bit 2 = HN51 Zoomed look hooks armed, set with bit 0 when that row is On, cleared with bit 0; zoom.inc)
  * (rate_half) or a toggle. So after every start nothing is active before the session's first half-press. */
 typedef struct {
     u32 active, magic, on, uses, calls, swaps, last, ends;
@@ -51,7 +52,7 @@ __attribute__((used)) u32 rate_sel(u64 frame) {
     u32 st = SELECT(frame), use = st, a = RT->active;
     if (a & 1u) {
         if (rt_fresh()) { RT->seen = cnt(); use = rt_swap(st); }
-        else { RT->active &= ~1u; RT->ends++; }                 /* a new session, or live view paused: stock again */
+        else { RT->active &= ~5u; RT->ends++; }                 /* a new session, or live view paused: stock again (the zoom too) */
     }
     if (RT->magic == RT_MAGIC) { RT->calls++; if (use != st) RT->swaps++; }
     return use;
@@ -66,6 +67,7 @@ static void rt_save(u32 on) {
     if (n != b) *(volatile u8 *)RT_BYTE = (u8)n;
 }
 __attribute__((used)) u32 rate_state(void) { return rt_saved(); }
+static u32 zm_arm(void);                  /* zoom.inc */
 __attribute__((used)) u32 rate_set(u32 want) {
     if (RT->magic != RT_MAGIC) {          /* first use */
         for (u32 i = 1; i < sizeof(rt_t) / 4; i++) ((volatile u32 *)RT)[i] = 0;
@@ -75,7 +77,7 @@ __attribute__((used)) u32 rate_set(u32 want) {
     if (want) RT->uses++;
     RT->seen = cnt();
     __asm__ volatile("dsb sy" ::: "memory");
-    RT->active = RT->on;
+    RT->active = RT->on ? 1u | zm_arm() : 0u;   /* the zoom hooks with it when that row is On */
     rt_save(RT->on);
     return rate_state();
 }

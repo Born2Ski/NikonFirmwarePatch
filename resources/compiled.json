@@ -2557,8 +2557,8 @@
       "resource": "resources/shared.bin"
     },
     "precapture-menu": {
-      "bytes": 1696,
-      "sha256": "9401781c538d45e2d601045b6a7cf7c86be03cb1058e8de8aea34357409c8fe3",
+      "bytes": 1808,
+      "sha256": "032c6fa353f827f9b4cea7c34dc7fc91003b20165b2934876e7174ce1590a16b",
       "symbols": {
         "c_photo": {
           "va": "0x409ff000",
@@ -2573,19 +2573,23 @@
           "bytes": 0
         },
         "bird_now": {
-          "va": "0x409ff374",
+          "va": "0x409ff3ac",
+          "bytes": 0
+        },
+        "aflog_now": {
+          "va": "0x409ff3a0",
           "bytes": 0
         },
         "rate_now": {
-          "va": "0x409ff368",
+          "va": "0x409ff394",
           "bytes": 0
         },
         "c20_pair": {
-          "va": "0x409ff490",
+          "va": "0x409ff4d0",
           "bytes": 0
         },
         "c20_pre": {
-          "va": "0x409ff484",
+          "va": "0x409ff4c4",
           "bytes": 0
         },
         "raw_menu_value": {
@@ -2621,37 +2625,37 @@
           "bytes": 0
         },
         "extras_refresh": {
-          "va": "0x409ff380",
+          "va": "0x409ff3b8",
           "bytes": 0
         },
         "extras_available": {
-          "va": "0x409ff408",
+          "va": "0x409ff448",
           "bytes": 0
         },
         "extras_string": {
-          "va": "0x409ff410",
+          "va": "0x409ff450",
           "bytes": 0
         },
         "extras_pair": {
-          "va": "0x409ff434",
+          "va": "0x409ff474",
           "bytes": 0
         },
         "extras_c15_pre": {
-          "va": "0x409ff458",
+          "va": "0x409ff498",
           "bytes": 0
         },
         "extras_rows": {
-          "va": "0x409ff494",
+          "va": "0x409ff4d4",
           "bytes": 0
         },
         "extras_events": {
-          "va": "0x409ff650",
+          "va": "0x409ff6b8",
           "bytes": 0
         }
       },
       "source_sha256": {
-        "z8precapture/menu/hooks.S": "93a01aba71a1a02dfa61578ec6d0ccba6fd2aa0f13b4217a7da790ecacc9b648",
-        "z8precapture/menu/sites.py": "a5ae0a3d182c2b9321fb2473e26612f51cbf6999c6710dc7b6d32adf4b0fff1e"
+        "z8precapture/menu/hooks.S": "a00da341762dacc1cd1d4c91e5f723ba112e008f4907d15fdff3a299ac3c2745",
+        "z8precapture/menu/sites.py": "0a8e3101e15115cd553fd13960dc84d4cd92066e3c50a33f44f776026d4d979e"
       },
       "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
       "flags": [
@@ -3288,15 +3292,15 @@
       "resource": "resources/area-formula.bin"
     },
     "nvme": {
-      "bytes": 23796,
-      "sha256": "975fe42ec28fa1018588c6eeff39ed2f032b9b07907240227977a08c1faccd17",
+      "bytes": 29412,
+      "sha256": "a48f5cd50db4d3279af289ac7e06ae21482f31480cea8bce918078ba6b0218b0",
       "symbols": {
         "$x": {
           "va": "0x40a12070",
           "bytes": 0
         },
         "$d": {
-          "va": "0x40a17cf0",
+          "va": "0x40a192e0",
           "bytes": 0
         },
         "apply": {
@@ -3312,47 +3316,51 @@
           "bytes": 500
         },
         "bm_crc": {
-          "va": "0x40a16d04",
+          "va": "0x40a181b8",
           "bytes": 508
         },
         "bm_restore": {
-          "va": "0x40a15914",
+          "va": "0x40a15868",
           "bytes": 540
         },
         "bm_pass": {
-          "va": "0x40a16f00",
+          "va": "0x40a183b4",
           "bytes": 1856
         },
         "bm_report.why": {
-          "va": "0x40a17980",
+          "va": "0x40a18f68",
           "bytes": 112
         },
+        "zm_g": {
+          "va": "0x40a18f60",
+          "bytes": 5
+        },
         "ct_gray.at": {
-          "va": "0x40a179f0",
+          "va": "0x40a18fd8",
           "bytes": 3
         },
         "gj_acl": {
-          "va": "0x40a179f3",
+          "va": "0x40a18fdb",
           "bytes": 162
         },
         "gj_bits": {
-          "va": "0x40a17b43",
+          "va": "0x40a1912b",
           "bytes": 64
         },
         "gray_jpeg.cls": {
-          "va": "0x40a17cf0",
+          "va": "0x40a192e0",
           "bytes": 4
         },
         "gj_dc": {
-          "va": "0x40a17b37",
+          "va": "0x40a1911f",
           "bytes": 12
         },
         "gj_acc": {
-          "va": "0x40a17a95",
+          "va": "0x40a1907d",
           "bytes": 162
         },
         "c20_rule_entry": {
-          "va": "0x40a17640",
+          "va": "0x40a18b00",
           "bytes": 0
         },
         "c20_rule": {
@@ -3360,7 +3368,7 @@
           "bytes": 96
         },
         "c20_store_entry": {
-          "va": "0x40a17680",
+          "va": "0x40a18b40",
           "bytes": 0
         },
         "c20_store": {
@@ -3368,7 +3376,7 @@
           "bytes": 268
         },
         "c20_ui_entry": {
-          "va": "0x40a176b4",
+          "va": "0x40a18b74",
           "bytes": 0
         },
         "c20_ui_get": {
@@ -3376,7 +3384,7 @@
           "bytes": 116
         },
         "c20_speed_entry": {
-          "va": "0x40a176ec",
+          "va": "0x40a18bac",
           "bytes": 0
         },
         "c20_speed": {
@@ -3384,7 +3392,7 @@
           "bytes": 240
         },
         "c20_batch_entry": {
-          "va": "0x40a17704",
+          "va": "0x40a18bc4",
           "bytes": 0
         },
         "c20_ui_batch": {
@@ -3392,7 +3400,7 @@
           "bytes": 180
         },
         "c20_dial_entry": {
-          "va": "0x40a1771c",
+          "va": "0x40a18bdc",
           "bytes": 0
         },
         "c20_dial": {
@@ -3400,7 +3408,7 @@
           "bytes": 332
         },
         "c20_dial_kind_entry": {
-          "va": "0x40a17734",
+          "va": "0x40a18bf4",
           "bytes": 0
         },
         "c20_dial_kind": {
@@ -3408,7 +3416,7 @@
           "bytes": 120
         },
         "c20_row_entry": {
-          "va": "0x40a1774c",
+          "va": "0x40a18c0c",
           "bytes": 0
         },
         "c20_row_changed": {
@@ -3416,7 +3424,7 @@
           "bytes": 116
         },
         "c20_bank_save_entry": {
-          "va": "0x40a17764",
+          "va": "0x40a18c24",
           "bytes": 0
         },
         "c20_bank_save": {
@@ -3424,7 +3432,7 @@
           "bytes": 96
         },
         "c20_bank_restore_entry": {
-          "va": "0x40a1777c",
+          "va": "0x40a18c3c",
           "bytes": 0
         },
         "c20_bank_restore": {
@@ -3432,7 +3440,7 @@
           "bytes": 192
         },
         "hn_line_entry": {
-          "va": "0x40a177a0",
+          "va": "0x40a18c60",
           "bytes": 0
         },
         "hn_line": {
@@ -3440,7 +3448,7 @@
           "bytes": 596
         },
         "hn_tick_entry": {
-          "va": "0x40a177b8",
+          "va": "0x40a18c78",
           "bytes": 0
         },
         "hn_tick": {
@@ -3448,7 +3456,7 @@
           "bytes": 8
         },
         "hn_snd_entry": {
-          "va": "0x40a177d0",
+          "va": "0x40a18c90",
           "bytes": 0
         },
         "hn_snd_act": {
@@ -3456,7 +3464,7 @@
           "bytes": 172
         },
         "hn_blk_entry": {
-          "va": "0x40a1783c",
+          "va": "0x40a18cfc",
           "bytes": 0
         },
         "hn_blk_quiet": {
@@ -3464,7 +3472,7 @@
           "bytes": 32
         },
         "hn_icon_entry": {
-          "va": "0x40a1788c",
+          "va": "0x40a18d4c",
           "bytes": 0
         },
         "hn_icon": {
@@ -3472,7 +3480,7 @@
           "bytes": 652
         },
         "hn_end_entry": {
-          "va": "0x40a178a4",
+          "va": "0x40a18d64",
           "bytes": 0
         },
         "hn_end_arg": {
@@ -3480,27 +3488,63 @@
           "bytes": 88
         },
         "hn_ev_csc": {
-          "va": "0x40a178f0",
+          "va": "0x40a18db0",
           "bytes": 0
         },
         "hn_csc_event": {
           "va": "0x40a14014",
-          "bytes": 1544
+          "bytes": 1372
         },
         "rate_sel_entry": {
-          "va": "0x40a17930",
+          "va": "0x40a18df0",
           "bytes": 0
         },
         "rate_sel": {
-          "va": "0x40a15b30",
-          "bytes": 320
+          "va": "0x40a15a84",
+          "bytes": 324
+        },
+        "zm_send_entry": {
+          "va": "0x40a18e30",
+          "bytes": 0
+        },
+        "zm_send": {
+          "va": "0x40a15dbc",
+          "bytes": 1376
+        },
+        "zm_alloc_entry": {
+          "va": "0x40a18e70",
+          "bytes": 0
+        },
+        "zm_alloc": {
+          "va": "0x40a1631c",
+          "bytes": 1384
+        },
+        "zm_res_entry": {
+          "va": "0x40a18ea8",
+          "bytes": 0
+        },
+        "zm_res_pre": {
+          "va": "0x40a1691c",
+          "bytes": 160
+        },
+        "zm_res": {
+          "va": "0x40a169bc",
+          "bytes": 1792
+        },
+        "zm_ctrl_entry": {
+          "va": "0x40a18efc",
+          "bytes": 0
+        },
+        "zm_ctrl": {
+          "va": "0x40a16884",
+          "bytes": 152
         },
         "ct_prep_entry": {
-          "va": "0x40a17970",
+          "va": "0x40a18f50",
           "bytes": 0
         },
         "ct_prep": {
-          "va": "0x40a15d80",
+          "va": "0x40a17234",
           "bytes": 868
         },
         "nvme_table": {
@@ -3520,36 +3564,45 @@
           "bytes": 1180
         },
         "bird_set": {
-          "va": "0x40a1479c",
+          "va": "0x40a146f0",
           "bytes": 4472
         },
         "bird_state": {
-          "va": "0x40a1461c",
+          "va": "0x40a14570",
           "bytes": 384
         },
+        "zm_set": {
+          "va": "0x40a170dc",
+          "bytes": 344
+        },
+        "zm_state": {
+          "va": "0x40a170bc",
+          "bytes": 32
+        },
         "rate_set": {
-          "va": "0x40a15c90",
-          "bytes": 240
+          "va": "0x40a15be8",
+          "bytes": 468
         },
         "rate_state": {
-          "va": "0x40a15c70",
+          "va": "0x40a15bc8",
           "bytes": 32
         },
         "ct_skip": {
-          "va": "0x40a160e4",
+          "va": "0x40a17598",
           "bytes": 112
         },
         "ct_pass2": {
-          "va": "0x40a16154",
+          "va": "0x40a17608",
           "bytes": 2992
         }
       },
       "source_sha256": {
         "z8nvme/birdmodel.inc": "fc71a8a7c4c376624c3b4f6923763a1f8593c9a5f035b6c9321605ad99a6f7c2",
         "z8nvme/c20turbo.inc": "3887831e32ad64523a2bc58fbbbf5c96ec5fc793916d91e27e0df290802a5413",
-        "z8nvme/detrate.inc": "d2f8ccf7d5d0cb3dae9638f2161d6546fe7a7c6cd3b93bf03753495b993b267e",
+        "z8nvme/detrate.inc": "6fe35d124b475997c78f0d7b669a84ef352259ce7c929cc628b3554844107176",
         "z8nvme/grayjpeg.inc": "021e0c3f41d2e98426895517f5671a6dec1b9bf62ef6b35a30421148f15836df",
-        "z8nvme/nvme.c": "8699a0a125812b19946207aed27a6accab004a4ea0eba5f1f713cb21578efdfc"
+        "z8nvme/nvme.c": "57dbd3357846203fb8b72a8a07cdd900978eec41e20031efe393bd6e1e84801e",
+        "z8nvme/zoom.inc": "44083bbc237adaa0dbd77b105457fc5d9e7553c0f50c6342591e784a2c6766b5"
       },
       "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
       "flags": [

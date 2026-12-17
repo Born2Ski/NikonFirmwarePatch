@@ -212,9 +212,11 @@ extras_toggle:
     ldr w9,[x9,#0x18]
     mov w10,#ITEM_BASE
     sub w12,w9,w10
+    cmp w12,#10
+    b.eq 11f
+    b.hi 9f
     cmp w12,#9
     b.eq 10f
-    b.hi 9f
     cmp w12,#8
     b.eq 8f
     bl extras_bits
@@ -231,9 +233,9 @@ extras_toggle:
     movz x8,#0x32a6
     movk x8,#0x03d7,lsl #16
     movk x8,#0xa,lsl #32
-    ldrb w10,[x8]                   // q6: a written byte keeps bit 3 (Detection 60/s saved, z8nvme HN48)
+    ldrb w10,[x8]                   // q6: a written byte keeps bit 3 (Detection 60/s saved, z8nvme HN48) and bit 4 (Zoomed look, HN51)
     tbz w10,#7,6f
-    and w10,w10,#8
+    and w10,w10,#0x18
     orr w11,w11,w10
     b 6f
 5:  and w11,w13,#0x3f
@@ -274,7 +276,16 @@ extras_toggle:
     mov x0,x19
     ldp x19,x30,[sp],#16
     b original_40512068
-10: bl rate_now                    // HN48 Detection 60/s (1-frame states); q6: saved in bit 3 of byte 0xA03D732A6
+10: bl aflog_now                    // HN51 Zoomed look: saved in bit 4 of byte 0xA03D732A6
+    eor w0,w0,#1
+    movz x8,#0x204c
+    movk x8,#0x40a1,lsl #16
+    blr x8
+    mov w1,w0
+    mov x0,x19
+    ldp x19,x30,[sp],#16
+    b original_40512068
+11: bl rate_now                    // HN48 Detection 60/s (1-frame states); q6: saved in bit 3 of byte 0xA03D732A6
     eor w0,w0,#1
     movz x8,#0x2058
     movk x8,#0x40a1,lsl #16
@@ -289,6 +300,12 @@ extras_toggle:
 // w0 = 1 if detection 60/s is On (z8nvme table +0x5c).
 rate_now:
     movz x8,#0x205c
+    movk x8,#0x40a1,lsl #16
+    br x8
+
+// w0 = 1 if Zoomed look is On (z8nvme table +0x50, HN51).
+aflog_now:
+    movz x8,#0x2050
     movk x8,#0x40a1,lsl #16
     br x8
 
@@ -318,8 +335,10 @@ extras_refresh:
     b.ne 3f
     bl bird_now
     orr w20,w20,w0,lsl #8
-    bl rate_now
+    bl aflog_now
     orr w20,w20,w0,lsl #9
+    bl rate_now
+    orr w20,w20,w0,lsl #10
 3:  mov w21,wzr
 1:  mov w8,#ITEM_BASE
     add w1,w8,w21
@@ -331,7 +350,7 @@ extras_refresh:
     and w1,w1,#1
     bl original_405121E4
 2:  add w21,w21,#1
-    cmp w21,#10
+    cmp w21,#11
     b.lo 1b
     ldr x21,[sp,#32]
     ldp x19,x20,[sp,#16]
@@ -412,8 +431,9 @@ extras_rows:
     .word 3258, 0xffff, 0xffff, 0, 0x20901005, 0x1326, ITEM_BASE + 7, 0x40004, 0xffffffff, 0xffffffff, 2   // Continue when buffer full (HN35)
     .word 3257, 0xffff, 0xffff, 0, 0x20901005, 0x1326, ITEM_BASE + 6, 0x40004, 0xffffffff, 0xffffffff, 2   // Fast card writes (HN29)
     .word 3260, 0xffff, 0xffff, 0, 0x20901005, 0x1326, ITEM_BASE + 8, 0x40004, 0xffffffff, 0xffffffff, 2   // Bird model from card (HN46)
-    .word 3261, 0xffff, 0xffff, 0, 0x20901005, 0x1326, ITEM_BASE + 9, 0x40004, 0xffffffff, 0xffffffff, 2   // Detection 60/s (HN48)
+    .word 3261, 0xffff, 0xffff, 0, 0x20901005, 0x1326, ITEM_BASE + 9, 0x40004, 0xffffffff, 0xffffffff, 2   // Zoomed look (HN51)
+    .word 3262, 0xffff, 0xffff, 0, 0x20901005, 0x1326, ITEM_BASE + 10, 0x40004, 0xffffffff, 0xffffffff, 2   // Detection 60/s (HN48)
 .balign 8
 .global extras_events
 extras_events:
-    .quad 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940
+    .quad 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940, 0x43e34940
