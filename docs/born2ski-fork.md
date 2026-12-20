@@ -6,7 +6,7 @@
 
 This fork of [NikonFirmwarePatch](https://github.com/XinmiaoZhao/NikonFirmwarePatch) adds photo features on top of upstream
 v0.5.0, mostly for long RAW pre-capture bursts (wildlife). The work is on branch `feature/raw-extras-menu`, and every
-version tested on the camera is tagged (`photo-tools-v11.0` to `photo-tools-v18.0`). Everything here was tested on one Z8
+version tested on the camera is tagged (`photo-tools-v11.0` to `photo-tools-v18.3`). Everything here was tested on one Z8
 by the author. It is experimental firmware: the warnings of the upstream [README](../README.md#english) apply. Firmware
 files are never distributed. You build them yourself from Nikon's own C3.11 package (see [Build](#build)).
 
@@ -19,7 +19,7 @@ files are never distributed. You build them yourself from Nikon's own C3.11 pack
 | Turbo RAW | RAW-only bursts decode only some frames; the others get gray previews and skip development, so bursts last longer | Fork only (left out upstream for now) |
 | Auto N (v14) | Turbo RAW chooses how many frames to skip from the writer's measured pace | Fork only |
 | Turbo RAW review (v11, v14.5, v15) | A Series playback speed that plays a series in real time showing only the decoded frames, also after power off/on and with the "Start series playback" button (pause included) | Fork only |
-| C20 (v11; CH 20 with pre-capture from v18.0) | The C15 position becomes C20: a CH burst at an even 20 fps that starts at the half-press. With a Pre-release burst time, only the frames of that time before each full press and while it is held are written. Quiet until the first full press, PRE icon, stops 60 s after the half-press. CH stays stock. (Until v17.4: C15 at 20 photos per second, 33/67 ms apart in FX) | Fork only |
+| C20 (v11; CH 20 with pre-capture from v18.0) | The C15 position becomes C20: a CH burst at an even 20 fps that starts at the half-press. With a Pre-release burst time, only the frames of that time before each full press and while it is held are written. Quiet until the first full press, PRE icon, stops 60 s after the half-press. CH stays stock. From v18.3 the burst goes quiet after the full press is let go (as C30), and the AF-area mode buttons change the AF area during the pre-capture. (Until v17.4: C15 at 20 photos per second, 33/67 ms apart in FX) | Fork only |
 | Release mode per photo shooting menu bank | With Extended menu banks On, each bank keeps its release mode, pre-release and post-release burst | PR #67 (release modes); pre-release part ready as a follow-up |
 | FX image area with DX lenses | Choose FX with a DX lens attached | #49; the maintainer will port it as a Custom Settings option, off by default |
 | Fast card writes (v13; CH v16.3) | During pre-capture NEF writes: CFexpress slot rate limiter off, 512-byte packets, per-file flush deferred to the burst's last NEF. From v16.3 also for every CH file (rate limiter off, 512-byte packets; the per-file flush stays) | Fork only; proposed upstream |
@@ -82,6 +82,7 @@ throughout (485 frames in 16 s, ended by releasing the shutter).
 | `photo-tools-v16.3` | 03.12.f3 | `64312c0` | Faster C30 DX sensor (v16.1), Fast card writes in CH |
 | `photo-tools-v17.4` | 03.12.j9 | `3fe63f9` | Pre-capture in CH from the half-press (v17.0–v17.4) |
 | `photo-tools-v18.0` | 03.12.i6 | `451f66e` | C20 = CH 20 with pre-capture, CH stock again, version in the menu |
+| `photo-tools-v18.3` | 03.12.k8 | `1c09f93` | C20: quiet after the let-go, AF-area hand-off during the pre-capture |
 
 ### Build
 
@@ -91,9 +92,9 @@ throughout (485 frames in 16 s, ended by releasing the shutter).
 3. `python tools/build_precapture_unit.py` compiles the pre-capture, RAW recording menu and `z8nvme` units, and checks each
    against the bytes pinned in `resources/compiled.json`. The pins come from Apple clang 21.0.0 (clang-2100.4.1.1); another
    compiler may produce different bytes, and the check then stops.
-4. `python patch.py Z_8_0311.bin --features still-photo-tools raw-precapture --version 03.12 --tag i6 --output build/v18.0`
-   gives v18.0: `Z_8_0312.bin` with SHA-256 `42f67bcdb2aa5137e8617151bb7a56730755b4e79fd7997f334830d3404624b3`.
-5. `python verify.py Z_8_0311.bin build/v18.0/Z_8_0312.bin --features still-photo-tools raw-precapture --version 03.12 --tag i6`
+4. `python patch.py Z_8_0311.bin --features still-photo-tools raw-precapture --version 03.12 --tag k8 --output build/v18.3`
+   gives v18.3: `Z_8_0312.bin` with SHA-256 `212e9fcf417347b9b5c849e6d1fb967e9726425eada95117dcf98f5a2664564a`.
+5. `python verify.py Z_8_0311.bin build/v18.3/Z_8_0312.bin --features still-photo-tools raw-precapture --version 03.12 --tag k8`
 
 Version and tag are labels only (the camera shows them); the code is C3.11's.
 
@@ -115,6 +116,9 @@ Version and tag are labels only (the camera shows them); the code is C3.11's.
   remaining-frames counter falls to 0 during a long half-press (cosmetic: the buffer really fills, and frames that
   are not kept are dropped at the writer). The camera's Max. shots per burst setting may end a long half-press
   before 60 s.
+- **C20 AF-area hand-off (v18.3):** only the AF-area mode buttons work during the pre-capture; dials and other buttons
+  stay blocked, as in a stock burst. The same code was tested on a Z8 in a local build (03.12.k9); 03.12.k8 itself is not
+  camera-tested yet.
 - **C120 RAW is not supported.** An experiment recorded C120 NEFs in the camera, but common converters cannot open its
   4140 × 2756 HE RAW.
 - The remaining-frames counter does not count down during C15/C30 RAW bursts (as upstream).
@@ -125,7 +129,7 @@ Version and tag are labels only (the camera shows them); the code is C3.11's.
 
 本分支基于 [NikonFirmwarePatch](https://github.com/XinmiaoZhao/NikonFirmwarePatch) v0.5.0，增加了一些照片功能，主要用于长时间的
 RAW 预拍连拍（野生动物摄影）。代码位于分支 `feature/raw-extras-menu`，每个在相机上测试过的版本都有标签（`photo-tools-v11.0` 至
-`photo-tools-v18.0`）。所有内容都由作者在一台 Z8 上测试。这是实验固件，上游 [README](../README.md#简体中文) 中的风险说明同样适用。
+`photo-tools-v18.3`）。所有内容都由作者在一台 Z8 上测试。这是实验固件，上游 [README](../README.md#简体中文) 中的风险说明同样适用。
 不分发固件文件：请用尼康官方的 C3.11 固件包自行构建（见[构建](#构建)）。
 
 ### 功能
@@ -137,7 +141,7 @@ RAW 预拍连拍（野生动物摄影）。代码位于分支 `feature/raw-extra
 | Turbo RAW | 仅 RAW 连拍只解码部分帧；其余帧使用灰色预览并跳过显像，因此连拍更长 | 仅本分支（上游暂不收录） |
 | 自动 N（v14） | Turbo RAW 根据写入器实测速度决定跳过多少帧 | 仅本分支 |
 | Turbo RAW 回放（v11、v14.5、v15） | 一个连拍回放速度：按实际时间播放连拍组，只显示已解码的帧；关机重开后以及用“开始连拍回放”按钮（含暂停）时同样有效 | 仅本分支 |
-| C20（v11；自 v18.0 起为带预拍的 CH 每秒 20 张） | C15 的位置变为 C20：半按快门即开始的 CH 连拍，均匀的每秒 20 张。设置了预拍连拍时间时，只写入每次完全按下前该时间内以及按住期间的帧。第一次完全按下前静音，显示 PRE 图标，半按 60 秒后停止。CH 保持原厂。（v17.4 及以前：C15 每秒 20 张，FX 间隔 33／67 毫秒） | 仅本分支 |
+| C20（v11；自 v18.0 起为带预拍的 CH 每秒 20 张） | C15 的位置变为 C20：半按快门即开始的 CH 连拍，均匀的每秒 20 张。设置了预拍连拍时间时，只写入每次完全按下前该时间内以及按住期间的帧。第一次完全按下前静音，显示 PRE 图标，半按 60 秒后停止。CH 保持原厂。自 v18.3 起，松开完全按下后连拍静音（与 C30 相同），预拍期间 AF 区域模式按钮可切换 AF 区域。（v17.4 及以前：C15 每秒 20 张，FX 间隔 33／67 毫秒） | 仅本分支 |
 | 释放模式随照片拍摄菜单库切换 | “扩展菜单库”开启时，每个菜单库保存自己的释放模式、预拍连拍与释放后连拍 | PR #67（释放模式）；预拍部分已准备好作为后续 PR |
 | DX 镜头使用 FX 影像区域 | 安装 DX 镜头时可选择 FX | #49；维护者将以“自定义设定”选项（默认关闭）移植 |
 | 存储卡快速写入（v13；CH 为 v16.3） | 预拍写入 NEF 期间：CFexpress 插槽限速关闭、512 字节数据包、每个文件的 Flush 推迟到连拍最后一个 NEF。自 v16.3 起 CH 的每个文件也适用（限速关闭、512 字节数据包；每个文件的 Flush 保留） | 仅本分支；已向上游提议 |
@@ -199,6 +203,7 @@ RAW 预拍连拍（野生动物摄影）。代码位于分支 `feature/raw-extra
 | `photo-tools-v16.3` | 03.12.f3 | `64312c0` | 更快的 C30 DX 传感器（v16.1）、CH 的存储卡快速写入 |
 | `photo-tools-v17.4` | 03.12.j9 | `3fe63f9` | CH 半按快门开始预拍（v17.0–v17.4） |
 | `photo-tools-v18.0` | 03.12.i6 | `451f66e` | C20 = 带预拍的 CH 每秒 20 张，CH 恢复原厂，菜单显示版本 |
+| `photo-tools-v18.3` | 03.12.k8 | `1c09f93` | C20：松开后静音，预拍期间可切换 AF 区域 |
 
 ### 构建
 
@@ -207,9 +212,9 @@ RAW 预拍连拍（野生动物摄影）。代码位于分支 `feature/raw-extra
 2. 将分支 `feature/raw-extras-menu` 的文件覆盖到解压后的工具包。
 3. `python tools/build_precapture_unit.py` 编译预拍、RAW 记录菜单与 `z8nvme` 三个单元，并逐一与 `resources/compiled.json` 中固定的
    字节核对。这些字节由 Apple clang 21.0.0（clang-2100.4.1.1）生成；其他编译器可能生成不同的字节，此时核对会停止。
-4. `python patch.py Z_8_0311.bin --features still-photo-tools raw-precapture --version 03.12 --tag i6 --output build/v18.0`
-   生成 v18.0：`Z_8_0312.bin`，SHA-256 为 `42f67bcdb2aa5137e8617151bb7a56730755b4e79fd7997f334830d3404624b3`。
-5. `python verify.py Z_8_0311.bin build/v18.0/Z_8_0312.bin --features still-photo-tools raw-precapture --version 03.12 --tag i6`
+4. `python patch.py Z_8_0311.bin --features still-photo-tools raw-precapture --version 03.12 --tag k8 --output build/v18.3`
+   生成 v18.3：`Z_8_0312.bin`，SHA-256 为 `212e9fcf417347b9b5c849e6d1fb967e9726425eada95117dcf98f5a2664564a`。
+5. `python verify.py Z_8_0311.bin build/v18.3/Z_8_0312.bin --features still-photo-tools raw-precapture --version 03.12 --tag k8`
 
 版本号与标签只是标识（相机会显示它们）；代码为 C3.11。
 
@@ -224,5 +229,7 @@ RAW 预拍连拍（野生动物摄影）。代码位于分支 `feature/raw-extra
 - **C20（v18.0）：** 预拍需要设置预拍连拍时间（0.3、0.5 或 1 秒）；只用一张卡测试过。含视频功能组的构建仍使用原来的 C20
   （C15 每秒 20 张）。从 v17.4 更新时若已选择 C20，请重新选择一次释放模式。长时间半按时剩余张数降到 0（仅显示问题：
   缓存确实写满，未保留的帧在写入器处丢弃）。相机的“每次连拍的最多拍摄张数”设定可能在 60 秒前结束长时间半按。
+- **C20 切换 AF 区域（v18.3）：** 预拍期间只有 AF 区域模式按钮有效；拨盘与其他按钮与原厂连拍时一样不起作用。相同代码已在一台 Z8
+  上以本地构建（03.12.k9）测试；03.12.k8 本身尚未在相机上测试。
 - **不支持 C120 RAW。** 一次实验已能在相机中记录 C120 NEF，但常用转换软件无法打开其 4140 × 2756 的 HE RAW。
 - C15／C30 RAW 连拍期间剩余张数不倒数（与上游相同）。
