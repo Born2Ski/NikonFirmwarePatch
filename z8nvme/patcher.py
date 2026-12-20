@@ -139,7 +139,13 @@ def edits(eg, code, symbols):
             return struct.pack('<I', 0x94000000 | (d & 0x3FFFFFF))
         for va, stock, sym, what in ((0x40F6CFF0, 0x40F9CCCC, 'hn_snd_entry', 'per-shot shutter-sound call'),
                                      (0x40F6D074, 0x40F9B780, 'hn_blk_entry', 'per-shot release-indicator call'),
-                                     (0x403EC2DC, 0x40FBA274, 'hn_icon_entry', 'UI pre-capture icon state call')):
+                                     (0x403EC2DC, 0x40FBA274, 'hn_icon_entry', 'UI pre-capture icon state call'),
+                                     (0x40F6E174, 0x40F9CD54, 'hn_end_entry', 'k3: burst-end shutter-sound call'),
+                                     (0x40FD3A0C, 0x40FDE5EC, 'hn_area_entry', 'HN53: burst check of an AF-area change'),
+                                     (0x40D4311C, 0x40D4DF58, 'hn_btn_entry', 'HN53: press gate of the buttons and dials'),
+                                     (0x40D3C948, 0x40D4DF58, 'hn_key_entry', 'HN53: release check, second caller'),
+                                     (0x40D4358C, 0x40D4DF58, 'hn_key_entry', 'HN53: release check, third caller'),
+                                     (0x40FCCDF8, 0x40FBDD38, 'hn_photo_end_entry', 'HN53: settings commit after a photo')):
             t = int(symbols[sym]['va'], 16)
             put(va, bl_(va, t), bl_(va, stock), 'HN45: %s %s -> %s' % (what, hex(stock), sym))
     if 'c20_rule_entry' in symbols:           # v18 (c20a): C20 = CH 20 + HN42; CH stays stock (C20_CH20_ALIAS.md)

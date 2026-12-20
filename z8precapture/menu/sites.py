@@ -25,7 +25,7 @@ TITLE, C20_LABEL, C15_LABEL = 3251, 3253, 2371
 # v18: the page title shows the photo-tools version, e.g. "RAW extras 18.0"
 # ("RAW extras 18.0 log" in the log twin); Photo shooting menu row 2 keeps "RAW extras" (TITLE). Bump with the
 # CHANGELOG and the photo-tools-vNN.N tag.
-PHOTO_TOOLS_VERSION = '18.0'
+PHOTO_TOOLS_VERSION = '18.3'
 PHOTO_TOOLS_TITLE = 'RAW extras ' + PHOTO_TOOLS_VERSION
 PAGE_TITLE = 3259
 PHOTO_ROWS, EXTRAS_ROW, PLAIN_ROW = 0x43DCF790, 2, 46   # row 46: Auto capture, a no-value row (pixel shift's row 45 too)

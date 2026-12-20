@@ -826,6 +826,8 @@ typedef struct {
     hn_q q[HN_PQ];
     u32 fd_arm, fd_done, fd_seen, fd_key, t_done, t_seen, fd_wait_n, fd_now_n;          /* v17.1: HN43 */
     u32 fd_cut_n, hq_quiet_n, hq_loud_n;                                                 /* v17.3: HN44, HN45 */
+    u32 snd, t_snd;                                                                      /* k3: let-go sound (option C) */
+    u32 area;                                                                            /* HN53: last freeze lift (session, state) */
 } hn_t;
 /* h6: RAM alias of 0x40A1B000..0x40A1D2xx (free in the stock image, checked by z8nvme/patcher.py; z8's HN37 block was
  * here). Survives a standby wake like the log (R4); cleared by a cold boot (block 1 copy). */
@@ -1360,26 +1362,65 @@ static u32 hn_phase(void) {
  * 0xa03bc6fc0 and only the task's play path re-arms it (0x40f9cb00 -> 0x40f9d0f8), the silent path doesn't, and the
  * burst-end stop (bit 2) is skipped when the last still was silent (0xa03bc7016). Before the first full press no loop
  * is running (the previous burst's end stopped it), so quiet stills there are what stock silent mode does.
+ * k3: see hn_snd_act (option C) for the stills after a full press.
  * Twin log 'N' 14 per still: b 1 = quiet, c phase (0 none / 1 buffering / 2 full press held); v state, CSC full copy,
  * line register, full-press edges in the session, quiet / loud stills since the session's half-press. */
-static u32 hn_quiet(void) {
-    volatile hn_t *H; u32 s;
-    if (!(R32(CSC_HALF) & 1u)) return 0;
-    H = HN; s = H->state;
-    if ((s & 0xffff0000u) != HN_MAG || !hn_ours(hn_now())) return 0;
-    return HN_CUR->e_n == 0u;
+/* k3, option C (CH20_PRECAPTURE_UI.md section 3, user 2026-12-17): after a full press, the stills while it is not held sound
+ * and flash no more, as stock C30 after its let-go, and buffering goes on. The first such still after a loud one posts Nikon's
+ * burst-end sound 0x40f9cd54(0) instead of its shot (the sound task stops the loop and plays the closing sound; from the same
+ * task and after the last loud shot, so it cannot overtake it); later ones post nothing at all, so the sound task never gets
+ * a silent shot after loud ones (no loop-end timer stop, no 0xa03bc7016: the v17.3 hang cannot arise). The burst end itself
+ * (0x40f6e174, hn_end_arg) then gets arg 1 = Nikon's "no closing sound". HN->snd: SND_LOUD = a loud shot was posted since the
+ * last end, SND_END = the end was posted; t_snd = its time. Older than HN_SND_FRESH (or ahead of the counter: an earlier
+ * power-on) = not this burst's. Stills of no live session read only snd (one word) unless it says SND_END. */
+#define SND_LOUD (HN_MAG | 0x10u)
+#define SND_END (HN_MAG | 0x11u)
+#define HN_SND_FRESH 1500000u           /* 1 s in hn_now ticks */
+static int hn_snd_fresh(u32 now) { return now - HN->t_snd < HN_SND_FRESH; }
+/* 0 = stock (no live session), 1 = before the session's first full press (play flag 0), 2 = after a full press, not held, or
+ * a still of a stopped session after the end post (no sound, no indicator), 3 = full press held (stock, loud). */
+static u32 hn_snd_kind(void) {
+    volatile hn_t *H = HN; u32 s, now;
+    if (R32(CSC_HALF) & 1u) {
+        s = H->state; now = hn_now();
+        if ((s & 0xffff0000u) == HN_MAG && hn_ours(now)) {
+            volatile hn_s *Se = HN_CUR;
+            if (Se->e_n == 0u) return 1u;
+            return hn_inwin(Se, now) ? 3u : 2u;
+        }
+    }
+    if (H->snd != SND_END) return 0;
+    return hn_snd_fresh(hn_now()) ? 2u : 0u;
 }
-__attribute__((used)) u32 hn_snd_quiet(void) {
-    u32 q = hn_quiet();
+/* The per-shot sound call (hn_snd_entry): 0 = Nikon's shot post as it is, 1 = with play flag 0, 2 = Nikon's burst-end post
+ * 0x40f9cd54(0) instead, 3 = nothing. */
+__attribute__((used)) u32 hn_snd_act(void) {
+    volatile hn_t *H = HN; u32 k = hn_snd_kind(), a = 0, now;
+    if (k == 1u) a = 1u;
+    else if (k == 3u) { now = hn_now(); H->snd = SND_LOUD; H->t_snd = now; }
+    else if (k == 2u) {
+        now = hn_now(); a = 3u;
+        if (H->snd == SND_LOUD && hn_snd_fresh(now)) { H->snd = SND_END; a = 2u; }
+        if (H->snd == SND_END) H->t_snd = now;
+    }
 #if RATE_LOG
-    u32 ph = hn_phase();
-    if (ph) { if (q) HN->hq_quiet_n++; else HN->hq_loud_n++; }
-    HN_PUT('N', 14, q, ph, ph ? HN->state : 0u, R32(CSC_FULL), R32(LINE_REG), ph ? HN_CUR->e_n : 0u,
-           ph ? HN->hq_quiet_n : 0u, ph ? HN->hq_loud_n : 0u);
+    if (k) { if (a) HN->hq_quiet_n++; else HN->hq_loud_n++; }
+    HN_PUT('N', 14, a != 0u, hn_phase(), k ? HN->state : 0u, R32(CSC_FULL), R32(LINE_REG), k ? HN_CUR->e_n : 0u,
+           k ? HN->hq_quiet_n : 0u, k ? HN->hq_loud_n : 0u);
 #endif
-    return q;
+    return a;
 }
-__attribute__((used)) u32 hn_blk_quiet(void) { return hn_quiet(); }
+/* The per-shot indicator call (hn_blk_entry): 1 = none (type 0, Nikon's path when the indicator is off), 0 = Nikon's. */
+__attribute__((used)) u32 hn_blk_quiet(void) { u32 k = hn_snd_kind(); return k == 1u || k == 2u; }
+/* The burst-end sound call 0x40f6e174 (hn_end_entry), a = its arg: 1 if the end was already posted at the let-go. Reads one
+ * word (snd) and returns a unchanged unless it is ours; clears it (the next burst starts clean). */
+__attribute__((used)) u32 hn_end_arg(u32 a) {
+    volatile hn_t *H = HN; u32 s = H->snd;
+    if ((s & 0xffff0000u) != HN_MAG) return a;
+    if (s == SND_END && hn_snd_fresh(hn_now())) a = 1u;
+    H->snd = 0;
+    return a;
+}
 /* (2) Pre-capture icon (shooting display): the UI wrapper 0x403ec2d8 asks CaptureService's 0x40f7afec (via the thunk
  * 0x40fba274; `bl` at 0x403ec2dc, the only call) for the icon state: 0 none, 1 PRE + "!", 2 white PRE, 3 PRE + green
  * dot, 4 green dot + blinking PRE (emulator, forced values); non-zero only in C modes (0 during their burst). In CH
@@ -1392,14 +1433,67 @@ __attribute__((used)) u32 hn_icon(void) {
     v = hn_phase();
     return v == 1u ? 3u : v == 2u ? 0u : 2u;
 }
+/* HN53 (v18.3, v19.3): AF-area hand-off by a button (assigned function 0x29 AF-area mode, 0x2a AF-area mode + AF-ON) during C20's
+ * half-press. HN42 runs the burst from the half-press on, and Nikon keeps the AF area fixed during a burst in three places, so the
+ * hand-off was dead in C20 with pre-capture only:
+ *   1 the button module's press gate 0x40d42e70 -> 0x40d4df58(w0): while a release runs (bit 0x10 of 0xa0281dfc8, set at event
+ *     0x0408001e, cleared at 0x0408001f) a press is dropped unless w0 = 1 (its only use). hn_btn_entry (site 0x40d4311c) sets
+ *     w0 = 1 for the two functions (code in w21) while HN42 buffers; every other check of the gate stays. The flag is clear for
+ *     a few ms between two photos, so a dial turn or another button could get through 20 times a second; v19.2 hung on the camera
+ *     when the dials were turned during C20's half-press (user 2026-12-18: "Just handover buttons should be active"). So for a
+ *     live session (half or full press) the answer is "no" without asking, as if the flag were set all the time, except what
+ *     Nikon allows during a release (w0 = 1) and the two functions. hn_key_entry: the same for the two other callers
+ *     (0x40d3c948, 0x40d4358c; they pass w0 = 0).
+ *   2 CSC's check of a new AF area 0x40fd39f0: refused while a burst takes frames (0x40fde5ec = 1). hn_area_entry (its one call
+ *     of it, 0x40fd3a0c) answers 0 while HN42 buffers, for the hand-off only: 0x40fd39f0's return address (at sp + 8 there) is
+ *     0x40fb960c. Its other caller (0x40fb94bc; another assigned function, 0x40d4d760)
+ *     gets Nikon's answer, as in v18.1 / v19.1; AF-ON of function 0x2a has its own path (0x40d50c9c).
+ *   3 the freeze 0x40ecfcfc (property 0x40000133): on at every photo's release start (0x40fcc540), off at the burst's end only; while
+ *     it is on the effective area follows the latched button state 0x4000012b, not the live one 0x4000012a. Settings are committed
+ *     after every photo of a CH burst (0x40fccdf8: 0x40fbdd38(2)). hn_photo_end_entry there lifts the freeze first when HN42 buffers
+ *     and the live and the latched state differ, so this commit applies the change (pressed or let go), as at a burst's end; the
+ *     next photo's start sets the freeze again. One photo (50 ms) later at most. Nikon's latch rule (0x40f1541c, 0x40f155f0) can keep
+ *     the old latch without the freeze too (property 0x40000102 set and a condition of its own); v19.2 then lifted the freeze after
+ *     every photo. So once per change, and if the latch did not follow again after AREA_RETRY photos (half a second).
+ * Buffering = live session, full press not held: then the camera behaves as at a half-press without a burst. With the full press
+ * held, in every other mode and before the session's first half-press, all three are Nikon's. */
+#define AREA_BUSY ((u32 (*)(void))0x40fde5ecul)
+#define AREA_FREEZE ((void (*)(u32))0x40ecfcfcul)
+#define AREA_RETRY 10u
+#define AREA_LIVE 0xa03b9921cul         /* Nikon's property mirror: 0x4000012a (button override on) */
+#define AREA_LATCHED 0xa03b99224ul      /* 0x4000012b: 1 = override on when latched, 0 / 2 = not */
+__attribute__((used)) u32 hn_buffering(void) { return hn_phase() == 1u; }
+__attribute__((used)) u32 hn_area_busy(u64 caller) {
+    u32 r = AREA_BUSY();
+    return (r & 1u) && (u32)caller == 0x40fb960cu && hn_buffering() ? 0u : r;
+}
+/* The release check's argument w0 and the function code -> 0 / 1 = ask Nikon's 0x40d4df58 with this w0, 2 = no. */
+__attribute__((used)) u32 hn_press(u32 w0, u32 code) {
+    u32 ph = hn_phase();
+    if (!ph) return w0 & 1u;                                                   /* no session: Nikon's */
+    if (ph == 1u && code - 0x29u < 2u) return 1u;                              /* buffering: the AF-area hand-off */
+    return w0 & 1u ? 1u : 2u;
+}
+__attribute__((used)) void hn_photo_end(void) {
+    volatile hn_t *H = HN; u32 live, key, n;
+    if (!hn_buffering()) return;
+    live = R32(AREA_LIVE) != 0u;
+    if (live == (u32)(R32(AREA_LATCHED) == 1u)) { if (H->area) H->area = 0; return; }
+    key = H->sess << 8 | 2u | live;                                                          /* session, state; bits 4..7: photos since */
+    n = (H->area & ~0xf0u) == key ? (H->area >> 4 & 15u) + 1u : AREA_RETRY;
+    if (n < AREA_RETRY) { H->area = key | n << 4; return; }
+    H->area = key; AREA_FREEZE(0);
+}
 __asm__(".pushsection .text.hnquiet,\"ax\",%progbits\n"
         ".globl hn_snd_entry\n.type hn_snd_entry,%function\n"
         "hn_snd_entry:\n\tstp x29, x30, [sp, #-112]!\n\tstp x0, x1, [sp, #16]\n\tstp x2, x3, [sp, #32]\n"
-        "\tstp x4, x5, [sp, #48]\n\tstp x6, x7, [sp, #64]\n\tstp x8, x18, [sp, #80]\n\tbl hn_snd_quiet\n\tmov w16, w0\n"
+        "\tstp x4, x5, [sp, #48]\n\tstp x6, x7, [sp, #64]\n\tstp x8, x18, [sp, #80]\n\tbl hn_snd_act\n\tmov w16, w0\n"
         "\tldp x0, x1, [sp, #16]\n\tldp x2, x3, [sp, #32]\n\tldp x4, x5, [sp, #48]\n\tldp x6, x7, [sp, #64]\n"
         "\tldp x8, x18, [sp, #80]\n\tldp x29, x30, [sp], #112\n"
-        "\tcbz w16, 1f\n\tstrb wzr, [x0, #8]\n"
+        "\tcbz w16, 1f\n\tcmp w16, #2\n\tb.eq 3f\n\tb.hi 4f\n\tstrb wzr, [x0, #8]\n"
         "1:\tmovz x16, #0xcccc\n\tmovk x16, #0x40f9, lsl #16\n\tbr x16\n"
+        "3:\tmov w0, wzr\n\tmovz x16, #0xcd54\n\tmovk x16, #0x40f9, lsl #16\n\tbr x16\n"   /* k3: burst-end sound instead */
+        "4:\tret\n"                                                                          /* k3: no post */
         ".globl hn_blk_entry\n.type hn_blk_entry,%function\n"
         "hn_blk_entry:\n\tstp x29, x30, [sp, #-112]!\n\tstp x0, x1, [sp, #16]\n\tstp x2, x3, [sp, #32]\n"
         "\tstp x4, x5, [sp, #48]\n\tstp x6, x7, [sp, #64]\n\tstp x8, x18, [sp, #80]\n\tbl hn_blk_quiet\n\tmov w16, w0\n"
@@ -1410,6 +1504,27 @@ __asm__(".pushsection .text.hnquiet,\"ax\",%progbits\n"
         ".globl hn_icon_entry\n.type hn_icon_entry,%function\n"
         "hn_icon_entry:\n\tstp x29, x30, [sp, #-32]!\n\tstr x18, [sp, #16]\n\tbl hn_icon\n"
         "\tldr x18, [sp, #16]\n\tldp x29, x30, [sp], #32\n\tret\n"
+        ".globl hn_area_entry\n.type hn_area_entry,%function\n"                            /* HN53: AF-area hand-off */
+        "hn_area_entry:\n\tldr x0, [sp, #8]\n\tstp x29, x30, [sp, #-32]!\n\tstr x18, [sp, #16]\n\tbl hn_area_busy\n"
+        "\tldr x18, [sp, #16]\n\tldp x29, x30, [sp], #32\n\tret\n"
+        ".globl hn_btn_entry\n.type hn_btn_entry,%function\n"                              /* HN53: w0 = allowed during a release */
+        ".globl hn_key_entry\n.type hn_key_entry,%function\n"
+        "hn_key_entry:\n\tmov w1, wzr\n\tb 1f\n"
+        "hn_btn_entry:\n\tmov w1, w21\n"
+        "1:\tstp x29, x30, [sp, #-32]!\n\tstr x18, [sp, #16]\n\tbl hn_press\n"
+        "\tldr x18, [sp, #16]\n\tldp x29, x30, [sp], #32\n\tcmp w0, #2\n\tb.eq 2f\n"
+        "\tmovz x16, #0xdf58\n\tmovk x16, #0x40d4, lsl #16\n\tbr x16\n"
+        "2:\tmov w0, wzr\n\tret\n"
+        ".globl hn_photo_end_entry\n.type hn_photo_end_entry,%function\n"                  /* HN53: commit after a photo */
+        "hn_photo_end_entry:\n\tstp x29, x30, [sp, #-32]!\n\tstp x0, x18, [sp, #16]\n\tbl hn_photo_end\n"
+        "\tldp x0, x18, [sp, #16]\n\tldp x29, x30, [sp], #32\n"
+        "\tmovz x16, #0xdd38\n\tmovk x16, #0x40fb, lsl #16\n\tbr x16\n"
+        ".globl hn_end_entry\n.type hn_end_entry,%function\n"                              /* k3: burst-end sound call */
+        "hn_end_entry:\n\tstp x29, x30, [sp, #-112]!\n\tstp x0, x1, [sp, #16]\n\tstp x2, x3, [sp, #32]\n"
+        "\tstp x4, x5, [sp, #48]\n\tstp x6, x7, [sp, #64]\n\tstp x8, x18, [sp, #80]\n\tbl hn_end_arg\n\tmov w16, w0\n"
+        "\tldp x0, x1, [sp, #16]\n\tldp x2, x3, [sp, #32]\n\tldp x4, x5, [sp, #48]\n\tldp x6, x7, [sp, #64]\n"
+        "\tldp x8, x18, [sp, #80]\n\tldp x29, x30, [sp], #112\n"
+        "\tmov w0, w16\n\tmovz x16, #0xcd54\n\tmovk x16, #0x40f9, lsl #16\n\tbr x16\n"
         ".popsection\n");
 #if !RATE_LOG
 __attribute__((used)) void hn_csc_event(u64 ev) { hn_ev((u32)ev); }

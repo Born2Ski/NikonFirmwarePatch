@@ -2643,7 +2643,7 @@
       },
       "source_sha256": {
         "z8precapture/menu/hooks.S": "ab5abe8abe8ae1b8c8de0623cb487241359f7690e9bc757498943c63ffc9db2e",
-        "z8precapture/menu/sites.py": "debb3bec2be155f8bc47c3b69540042842f809d1c341058896778284ffeb8526"
+        "z8precapture/menu/sites.py": "7fe4d602aa17efe363d39d1ce1edd44d420fdff03c526b56c66697c54e458698"
       },
       "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
       "flags": [
@@ -3280,15 +3280,15 @@
       "resource": "resources/area-formula.bin"
     },
     "nvme": {
-      "bytes": 9612,
-      "sha256": "76a95b691dad77360d314f8addd6bd3b595139074c7109caa08439b56f2e7489",
+      "bytes": 10796,
+      "sha256": "00068ae5701f66ebdca14bc7a9bbb42bef0c2218eb45cd3d67113ccc867d52be",
       "symbols": {
         "$x": {
           "va": "0x40a12040",
           "bytes": 0
         },
         "$d": {
-          "va": "0x40a14580",
+          "va": "0x40a14a20",
           "bytes": 0
         },
         "apply": {
@@ -3299,8 +3299,16 @@
           "va": "0x40a13310",
           "bytes": 660
         },
+        "hn_snd_kind": {
+          "va": "0x40a13aec",
+          "bytes": 500
+        },
+        "hn_phase": {
+          "va": "0x40a13e64",
+          "bytes": 404
+        },
         "c20_rule_entry": {
-          "va": "0x40a142f0",
+          "va": "0x40a146b0",
           "bytes": 0
         },
         "c20_rule": {
@@ -3308,7 +3316,7 @@
           "bytes": 96
         },
         "c20_store_entry": {
-          "va": "0x40a14330",
+          "va": "0x40a146f0",
           "bytes": 0
         },
         "c20_store": {
@@ -3316,7 +3324,7 @@
           "bytes": 268
         },
         "c20_ui_entry": {
-          "va": "0x40a14364",
+          "va": "0x40a14724",
           "bytes": 0
         },
         "c20_ui_get": {
@@ -3324,7 +3332,7 @@
           "bytes": 116
         },
         "c20_speed_entry": {
-          "va": "0x40a1439c",
+          "va": "0x40a1475c",
           "bytes": 0
         },
         "c20_speed": {
@@ -3332,7 +3340,7 @@
           "bytes": 240
         },
         "c20_batch_entry": {
-          "va": "0x40a143b4",
+          "va": "0x40a14774",
           "bytes": 0
         },
         "c20_ui_batch": {
@@ -3340,7 +3348,7 @@
           "bytes": 180
         },
         "c20_dial_entry": {
-          "va": "0x40a143cc",
+          "va": "0x40a1478c",
           "bytes": 0
         },
         "c20_dial": {
@@ -3348,7 +3356,7 @@
           "bytes": 332
         },
         "c20_dial_kind_entry": {
-          "va": "0x40a143e4",
+          "va": "0x40a147a4",
           "bytes": 0
         },
         "c20_dial_kind": {
@@ -3356,7 +3364,7 @@
           "bytes": 120
         },
         "c20_row_entry": {
-          "va": "0x40a143fc",
+          "va": "0x40a147bc",
           "bytes": 0
         },
         "c20_row_changed": {
@@ -3364,7 +3372,7 @@
           "bytes": 116
         },
         "c20_bank_save_entry": {
-          "va": "0x40a14414",
+          "va": "0x40a147d4",
           "bytes": 0
         },
         "c20_bank_save": {
@@ -3372,7 +3380,7 @@
           "bytes": 96
         },
         "c20_bank_restore_entry": {
-          "va": "0x40a1442c",
+          "va": "0x40a147ec",
           "bytes": 0
         },
         "c20_bank_restore": {
@@ -3380,7 +3388,7 @@
           "bytes": 192
         },
         "hn_line_entry": {
-          "va": "0x40a14450",
+          "va": "0x40a14810",
           "bytes": 0
         },
         "hn_line": {
@@ -3388,7 +3396,7 @@
           "bytes": 596
         },
         "hn_tick_entry": {
-          "va": "0x40a14468",
+          "va": "0x40a14828",
           "bytes": 0
         },
         "hn_tick": {
@@ -3396,35 +3404,71 @@
           "bytes": 8
         },
         "hn_snd_entry": {
-          "va": "0x40a14480",
+          "va": "0x40a14840",
           "bytes": 0
         },
-        "hn_snd_quiet": {
+        "hn_snd_act": {
           "va": "0x40a13a40",
-          "bytes": 132
+          "bytes": 172
         },
         "hn_blk_entry": {
-          "va": "0x40a144cc",
+          "va": "0x40a148ac",
           "bytes": 0
         },
         "hn_blk_quiet": {
-          "va": "0x40a13ac4",
-          "bytes": 132
+          "va": "0x40a13ce0",
+          "bytes": 32
         },
         "hn_icon_entry": {
-          "va": "0x40a1451c",
+          "va": "0x40a148fc",
           "bytes": 0
         },
         "hn_icon": {
-          "va": "0x40a13b48",
-          "bytes": 652
+          "va": "0x40a13d58",
+          "bytes": 268
+        },
+        "hn_area_entry": {
+          "va": "0x40a14914",
+          "bytes": 0
+        },
+        "hn_area_busy": {
+          "va": "0x40a14014",
+          "bytes": 88
+        },
+        "hn_btn_entry": {
+          "va": "0x40a14938",
+          "bytes": 0
+        },
+        "hn_key_entry": {
+          "va": "0x40a14930",
+          "bytes": 0
+        },
+        "hn_press": {
+          "va": "0x40a1406c",
+          "bytes": 88
+        },
+        "hn_photo_end_entry": {
+          "va": "0x40a1496c",
+          "bytes": 0
+        },
+        "hn_photo_end": {
+          "va": "0x40a140c4",
+          "bytes": 204
+        },
+        "hn_end_entry": {
+          "va": "0x40a1498c",
+          "bytes": 0
+        },
+        "hn_end_arg": {
+          "va": "0x40a13d00",
+          "bytes": 88
         },
         "hn_ev_csc": {
-          "va": "0x40a14540",
+          "va": "0x40a149e0",
           "bytes": 0
         },
         "hn_csc_event": {
-          "va": "0x40a13dd4",
+          "va": "0x40a14190",
           "bytes": 1300
         },
         "nvme_table": {
@@ -3442,10 +3486,14 @@
         "hn_gate": {
           "va": "0x40a135a4",
           "bytes": 1180
+        },
+        "hn_buffering": {
+          "va": "0x40a13ff8",
+          "bytes": 28
         }
       },
       "source_sha256": {
-        "z8nvme/nvme.c": "3a66ab5425566357a442737dc043e44ac43cc81697c52f5f8b489ec17b147d1f"
+        "z8nvme/nvme.c": "b7065f8436953cb23d8ed6510b31be48025757d09739e66d6c596359d2e50bc8"
       },
       "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
       "flags": [
