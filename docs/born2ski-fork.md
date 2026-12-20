@@ -117,8 +117,7 @@ Version and tag are labels only (the camera shows them); the code is C3.11's.
   are not kept are dropped at the writer). The camera's Max. shots per burst setting may end a long half-press
   before 60 s.
 - **C20 AF-area hand-off (v18.3):** only the AF-area mode buttons work during the pre-capture; dials and other buttons
-  stay blocked, as in a stock burst. The same code was tested on a Z8 in a local build (03.12.k9); 03.12.k8 itself is not
-  camera-tested yet.
+  stay blocked, as in a stock burst. Tested on a Z8 (03.12.k8).
 - **C120 RAW is not supported.** An experiment recorded C120 NEFs in the camera, but common converters cannot open its
   4140 × 2756 HE RAW.
 - The remaining-frames counter does not count down during C15/C30 RAW bursts (as upstream).
@@ -229,7 +228,6 @@ RAW 预拍连拍（野生动物摄影）。代码位于分支 `feature/raw-extra
 - **C20（v18.0）：** 预拍需要设置预拍连拍时间（0.3、0.5 或 1 秒）；只用一张卡测试过。含视频功能组的构建仍使用原来的 C20
   （C15 每秒 20 张）。从 v17.4 更新时若已选择 C20，请重新选择一次释放模式。长时间半按时剩余张数降到 0（仅显示问题：
   缓存确实写满，未保留的帧在写入器处丢弃）。相机的“每次连拍的最多拍摄张数”设定可能在 60 秒前结束长时间半按。
-- **C20 切换 AF 区域（v18.3）：** 预拍期间只有 AF 区域模式按钮有效；拨盘与其他按钮与原厂连拍时一样不起作用。相同代码已在一台 Z8
-  上以本地构建（03.12.k9）测试；03.12.k8 本身尚未在相机上测试。
+- **C20 切换 AF 区域（v18.3）：** 预拍期间只有 AF 区域模式按钮有效；拨盘与其他按钮与原厂连拍时一样不起作用。已在一台 Z8 上测试（03.12.k8）。
 - **不支持 C120 RAW。** 一次实验已能在相机中记录 C120 NEF，但常用转换软件无法打开其 4140 × 2756 的 HE RAW。
 - C15／C30 RAW 连拍期间剩余张数不倒数（与上游相同）。
