@@ -6,7 +6,7 @@
 
 This fork of [NikonFirmwarePatch](https://github.com/XinmiaoZhao/NikonFirmwarePatch) adds photo features on top of upstream
 v0.5.0, mostly for long RAW pre-capture bursts (wildlife). The work is on branch `feature/raw-extras-menu`, and every
-version tested on the camera is tagged (`photo-tools-v11.0` to `photo-tools-v19.0`). Everything here was tested on one Z8
+version tested on the camera is tagged (`photo-tools-v11.0` to `photo-tools-v18.0`). Everything here was tested on one Z8
 by the author. It is experimental firmware: the warnings of the upstream [README](../README.md#english) apply. Firmware
 files are never distributed. You build them yourself from Nikon's own C3.11 package (see [Build](#build)).
 
@@ -27,11 +27,6 @@ files are never distributed. You build them yourself from Nikon's own C3.11 pack
 | Faster C30 DX sensor (v16.1) | During a C30 burst with the DX image area the sensor runs at 60 instead of 30 fps (twice the AF readings); photos stay at 30 per second | Fork only |
 | Deferred flushes in CH and C20 (v17.4) | With Fast card writes On, the flush of a CH or C20 file waits while later photos come. (v17.4 also had the half-press pre-capture in CH; v18.0 moved it to C20) | Fork only |
 | RAW extras menu (v12) | Photo shooting menu row 2: a page with the switches of the features above; from v18.0 its title shows the version | Fork only |
-| Bird model from card (v19.0) | Birds subject detection runs a bird network read from `Z8BIRD.BIN` on the card instead of Nikon's: checked first, replaced in memory only (flash is never written), Off after every power-on. No model file is part of this branch | Fork only |
-| Detection 60/s (v19.0) | Subject detection on every detection image of the 120 fps live view: 60 per second instead of 30. Saved; active from the first half-press after power-on | Fork only |
-| Turbo RAW in C20 (v19.0) | RAW-only C20 bursts with Turbo RAW develop the first, every 5th and the last photo (and all photos up to 0.5 s after a release); frees the image processor for subject detection | Fork only |
-| Silent C20 let-go (v19.0) | After the full press is let go, C20 plays its closing sound once, shows no more release indicator and buffers silently for the next press, as C30 does | Fork only |
-| Zoomed look (v19.0) | With Detection 60/s, every second bird-detection look sees a 2× enlarged quarter of the picture (around the AF area, or in Auto-area the strongest bird head); its boxes are mapped back and merged with the full looks'. Saved; active from the first half-press | Fork only |
 
 Details: [RAW pre-capture](raw-precapture.md#english), [release mode per bank](release-mode-banks.md#english),
 [FX image area with DX lenses](dx-lens-fx.md#english), [CHANGELOG](../CHANGELOG.md).
@@ -56,10 +51,6 @@ RAW only, ProGrade CFexpress 4.0 512 GB card unless noted. Each line compares tw
 | Deferred CH flush, Fast card writes Off → On (03.12.j4) | CH 20 FX HE★ | 15.3 NEFs/s | 17.9 NEFs/s (+17 %) |
 | Pre-capture in CH (03.12.j4, 03.12.j8) | CH 20 FX HE★, Pre-release 0.5 / 1 s | stock CH: frames only from the full press | kept frames reach back 482 / 994 ms before the press; 142 written, 186 cancelled, 0 mismatches |
 | C20 as CH 20 (03.12.i7) | C20 FX HE★, Pre-release 0.5 s | former C20: photos 33/67 ms apart | 50.1 ms apart, no missing number |
-| Detection 60/s Off → On (03.12.q4) | S, C30 and C120 live view | 30 detections/s | 60 detections/s (20/s in CH 20 bursts) |
-| Turbo RAW in C20 Off → On (03.12.q6) | C20 bursts | subject-detection job 19.8 ms | 5.2 ms; with Detection 60/s 39.5 detections/s in C20 bursts (03.12.q8) |
-| C20 let-go (03.12.k3) | C20, Pre-release 0.5 s | burst runs on 150–230 ms: 3–6 unsaved photos with sound and indicator | closing sound at the let-go, silent buffering |
-| Zoomed look Off → On (03.12.m2) | S, Birds, viewfinder, a bird chart | bird eye in 0 % of looks | eye in 14–30 % of zoomed looks; 5.2 ms per enlargement, 58.5 looks/s; C20 cadence unchanged |
 
 #### Combined
 
@@ -91,21 +82,18 @@ throughout (485 frames in 16 s, ended by releasing the shutter).
 | `photo-tools-v16.3` | 03.12.f3 | `64312c0` | Faster C30 DX sensor (v16.1), Fast card writes in CH |
 | `photo-tools-v17.4` | 03.12.j9 | `3fe63f9` | Pre-capture in CH from the half-press (v17.0–v17.4) |
 | `photo-tools-v18.0` | 03.12.i6 | `451f66e` | C20 = CH 20 with pre-capture, CH stock again, version in the menu |
-| `photo-tools-v19.0` | 03.12.k6 | `197f3ca` | Bird model from card, Detection 60/s, Turbo RAW in C20, silent C20 let-go, Zoomed look |
 
 ### Build
 
 1. Get Nikon's Z8 C3.11 firmware package (`Z_8_0311.bin`) and the upstream
    [v0.5.0 toolkit](https://github.com/XinmiaoZhao/NikonFirmwarePatch/releases/tag/v0.5.0), and extract the toolkit.
-2. Copy the files of tag `photo-tools-v19.0` (for v18.0: tag `photo-tools-v18.0`) over the extracted toolkit.
+2. Copy the files of branch `feature/raw-extras-menu` over the extracted toolkit.
 3. `python tools/build_precapture_unit.py` compiles the pre-capture, RAW recording menu and `z8nvme` units, and checks each
    against the bytes pinned in `resources/compiled.json`. The pins come from Apple clang 21.0.0 (clang-2100.4.1.1); another
    compiler may produce different bytes, and the check then stops.
-4. `python patch.py Z_8_0311.bin --features still-photo-tools raw-precapture --version 03.12 --tag k6 --output build/v19.0`
-   gives v19.0: `Z_8_0312.bin` with SHA-256 `c17827eeb52326d252715efc6e8c5def9ffec584a889c6bcaf0dafbe37bb5ffd`.
-5. `python verify.py Z_8_0311.bin build/v19.0/Z_8_0312.bin --features still-photo-tools raw-precapture --version 03.12 --tag k6`
-6. v18.0 (tag `photo-tools-v18.0`'s files): the same steps with `--tag i6` (and `--output build/v18.0`) give `Z_8_0312.bin` with
-   SHA-256 `42f67bcdb2aa5137e8617151bb7a56730755b4e79fd7997f334830d3404624b3`; verify with `--tag i6`.
+4. `python patch.py Z_8_0311.bin --features still-photo-tools raw-precapture --version 03.12 --tag i6 --output build/v18.0`
+   gives v18.0: `Z_8_0312.bin` with SHA-256 `42f67bcdb2aa5137e8617151bb7a56730755b4e79fd7997f334830d3404624b3`.
+5. `python verify.py Z_8_0311.bin build/v18.0/Z_8_0312.bin --features still-photo-tools raw-precapture --version 03.12 --tag i6`
 
 Version and tag are labels only (the camera shows them); the code is C3.11's.
 
@@ -127,11 +115,6 @@ Version and tag are labels only (the camera shows them); the code is C3.11's.
   remaining-frames counter falls to 0 during a long half-press (cosmetic: the buffer really fills, and frames that
   are not kept are dropped at the writer). The camera's Max. shots per burst setting may end a long half-press
   before 60 s.
-- **v19.0:** "Bird model from card" needs a network file made for it (`Z8BIRD.BIN`, format in `z8nvme/birdmodel.inc`);
-  none is distributed, and the row is Off after every power-on. Detection 60/s and Zoomed look need the 120 fps live view of
-  the viewfinder (the rear screen runs 30 fps). Zoomed look skips birds over 96 px in its window, a cautious rule that keeps
-  many looks full on large birds; it was measured indoors on a bird chart, and AF on real birds is still being judged. Turbo
-  RAW in C20 gives gray previews to the photos it does not develop, as Turbo RAW does elsewhere.
 - **C120 RAW is not supported.** An experiment recorded C120 NEFs in the camera, but common converters cannot open its
   4140 × 2756 HE RAW.
 - The remaining-frames counter does not count down during C15/C30 RAW bursts (as upstream).
@@ -142,7 +125,7 @@ Version and tag are labels only (the camera shows them); the code is C3.11's.
 
 本分支基于 [NikonFirmwarePatch](https://github.com/XinmiaoZhao/NikonFirmwarePatch) v0.5.0，增加了一些照片功能，主要用于长时间的
 RAW 预拍连拍（野生动物摄影）。代码位于分支 `feature/raw-extras-menu`，每个在相机上测试过的版本都有标签（`photo-tools-v11.0` 至
-`photo-tools-v19.0`）。所有内容都由作者在一台 Z8 上测试。这是实验固件，上游 [README](../README.md#简体中文) 中的风险说明同样适用。
+`photo-tools-v18.0`）。所有内容都由作者在一台 Z8 上测试。这是实验固件，上游 [README](../README.md#简体中文) 中的风险说明同样适用。
 不分发固件文件：请用尼康官方的 C3.11 固件包自行构建（见[构建](#构建)）。
 
 ### 功能
@@ -162,11 +145,6 @@ RAW 预拍连拍（野生动物摄影）。代码位于分支 `feature/raw-extra
 | 更快的 C30 DX 传感器（v16.1） | DX 影像区域的 C30 连拍期间传感器以每秒 60 帧运行（原为 30 帧，对焦读数加倍）；照片仍为每秒 30 张 | 仅本分支 |
 | CH 与 C20 推迟 Flush（v17.4） | 开启存储卡快速写入时，后面还有照片时 CH 与 C20 文件的 Flush 推迟。（v17.4 还在 CH 中提供半按预拍；v18.0 移至 C20） | 仅本分支 |
 | RAW 附加功能菜单（v12） | 照片拍摄菜单第 2 行：包含上述功能开关的页面；自 v18.0 起标题显示版本 | 仅本分支 |
-| 从存储卡读取鸟类模型（v19.0） | “鸟类”主体检测使用存储卡上 `Z8BIRD.BIN` 的鸟类网络而非尼康的网络：先检查文件，只在内存中替换（从不写入闪存），每次开机后为关闭。本分支不含模型文件 | 仅本分支 |
-| 每秒 60 次检测（v19.0） | 主体检测在每秒 120 帧实时取景的每一张检测图像上运行：每秒 60 次而非 30 次。设置会保存，开机后第一次半按起生效 | 仅本分支 |
-| C20 的 Turbo RAW（v19.0） | 开启 Turbo RAW 的仅 RAW C20 连拍只对首张、每第 5 张与最后一张（以及松开后 0.5 秒内的所有照片）显像；为主体检测腾出图像处理器 | 仅本分支 |
-| C20 松开即静音（v19.0） | 松开完全按下后，C20 只播放一次结束音、不再显示释放指示，并像 C30 一样静音地继续为下一次按下预拍 | 仅本分支 |
-| 放大检测（v19.0） | 配合每秒 60 次检测，鸟类检测每隔一次看放大 2 倍的四分之一画面（以对焦区域为中心，自动区域时以最强的鸟头为中心）；其框换算回整幅画面并与整幅检测的框合并。设置会保存，开机后第一次半按起生效 | 仅本分支 |
 
 详细说明：[RAW 预拍](raw-precapture.md)、[释放模式随菜单库切换](release-mode-banks.md)、[DX 镜头使用 FX 影像区域](dx-lens-fx.md)、
 [更新日志](../CHANGELOG.md)。
@@ -191,10 +169,6 @@ RAW 预拍连拍（野生动物摄影）。代码位于分支 `feature/raw-extra
 | CH 推迟 Flush，存储卡快速写入 关 → 开（03.12.j4） | CH 20 FX HE★ | 每秒 15.3 个 NEF | 每秒 17.9 个 NEF（+17%） |
 | CH 预拍（03.12.j4、03.12.j8） | CH 20 FX HE★，预拍 0.5／1 秒 | 原厂 CH：只有完全按下后的帧 | 保留的帧最早在完全按下前 482／994 毫秒；142 帧写入、186 帧取消，0 处不符 |
 | C20 改为 CH 每秒 20 张（03.12.i7） | C20 FX HE★，预拍 0.5 秒 | 原来的 C20：间隔 33／67 毫秒 | 间隔 50.1 毫秒，编号无缺失 |
-| 每秒 60 次检测 关 → 开（03.12.q4） | S、C30 与 C120 实时取景 | 每秒 30 次检测 | 每秒 60 次检测（CH 20 连拍中每秒 20 次） |
-| C20 的 Turbo RAW 关 → 开（03.12.q6） | C20 连拍 | 主体检测任务 19.8 毫秒 | 5.2 毫秒；配合每秒 60 次检测，C20 连拍中每秒 39.5 次（03.12.q8） |
-| C20 松开快门（03.12.k3） | C20，预拍 0.5 秒 | 连拍继续 150–230 毫秒：3–6 张不保存的照片带快门声与指示 | 松开即播放结束音，静音继续预拍 |
-| 放大检测 关 → 开（03.12.m2） | S、“鸟类”、取景器、鸟类图表 | 0% 的检测找到鸟眼 | 14–30% 的放大检测找到鸟眼；每次放大 5.2 毫秒，每秒 58.5 次检测；C20 节奏不变 |
 
 #### 组合效果
 
@@ -225,20 +199,17 @@ RAW 预拍连拍（野生动物摄影）。代码位于分支 `feature/raw-extra
 | `photo-tools-v16.3` | 03.12.f3 | `64312c0` | 更快的 C30 DX 传感器（v16.1）、CH 的存储卡快速写入 |
 | `photo-tools-v17.4` | 03.12.j9 | `3fe63f9` | CH 半按快门开始预拍（v17.0–v17.4） |
 | `photo-tools-v18.0` | 03.12.i6 | `451f66e` | C20 = 带预拍的 CH 每秒 20 张，CH 恢复原厂，菜单显示版本 |
-| `photo-tools-v19.0` | 03.12.k6 | `197f3ca` | 从存储卡读取鸟类模型、每秒 60 次检测、C20 的 Turbo RAW、C20 松开即静音、放大检测 |
 
 ### 构建
 
 1. 获取尼康 Z8 C3.11 固件包（`Z_8_0311.bin`）和上游 [v0.5.0 工具包](https://github.com/XinmiaoZhao/NikonFirmwarePatch/releases/tag/v0.5.0)，
    并解压工具包。
-2. 将标签 `photo-tools-v19.0` 的文件（v18.0 则为标签 `photo-tools-v18.0`）覆盖到解压后的工具包。
+2. 将分支 `feature/raw-extras-menu` 的文件覆盖到解压后的工具包。
 3. `python tools/build_precapture_unit.py` 编译预拍、RAW 记录菜单与 `z8nvme` 三个单元，并逐一与 `resources/compiled.json` 中固定的
    字节核对。这些字节由 Apple clang 21.0.0（clang-2100.4.1.1）生成；其他编译器可能生成不同的字节，此时核对会停止。
-4. `python patch.py Z_8_0311.bin --features still-photo-tools raw-precapture --version 03.12 --tag k6 --output build/v19.0`
-   生成 v19.0：`Z_8_0312.bin`，SHA-256 为 `c17827eeb52326d252715efc6e8c5def9ffec584a889c6bcaf0dafbe37bb5ffd`。
-5. `python verify.py Z_8_0311.bin build/v19.0/Z_8_0312.bin --features still-photo-tools raw-precapture --version 03.12 --tag k6`
-6. v18.0（标签 `photo-tools-v18.0` 的文件）：同样的步骤使用 `--tag i6`（以及 `--output build/v18.0`）生成 `Z_8_0312.bin`，SHA-256 为
-   `42f67bcdb2aa5137e8617151bb7a56730755b4e79fd7997f334830d3404624b3`；校验时同样使用 `--tag i6`。
+4. `python patch.py Z_8_0311.bin --features still-photo-tools raw-precapture --version 03.12 --tag i6 --output build/v18.0`
+   生成 v18.0：`Z_8_0312.bin`，SHA-256 为 `42f67bcdb2aa5137e8617151bb7a56730755b4e79fd7997f334830d3404624b3`。
+5. `python verify.py Z_8_0311.bin build/v18.0/Z_8_0312.bin --features still-photo-tools raw-precapture --version 03.12 --tag i6`
 
 版本号与标签只是标识（相机会显示它们）；代码为 C3.11。
 
@@ -253,9 +224,5 @@ RAW 预拍连拍（野生动物摄影）。代码位于分支 `feature/raw-extra
 - **C20（v18.0）：** 预拍需要设置预拍连拍时间（0.3、0.5 或 1 秒）；只用一张卡测试过。含视频功能组的构建仍使用原来的 C20
   （C15 每秒 20 张）。从 v17.4 更新时若已选择 C20，请重新选择一次释放模式。长时间半按时剩余张数降到 0（仅显示问题：
   缓存确实写满，未保留的帧在写入器处丢弃）。相机的“每次连拍的最多拍摄张数”设定可能在 60 秒前结束长时间半按。
-- **v19.0：** “从存储卡读取鸟类模型”需要为它制作的网络文件（`Z8BIRD.BIN`，格式见 `z8nvme/birdmodel.inc`），本分支不分发
-  任何模型文件，每次开机后该行为关闭。每秒 60 次检测与放大检测需要取景器每秒 120 帧的实时取景（背屏为每秒 30 帧）。放大检测
-  跳过窗口内超过 96 像素的鸟，这一保守规则在大鸟上会让许多检测保持整幅；它在室内用鸟类图表实测，真实鸟类上的对焦效果仍在评估。
-  C20 的 Turbo RAW 与其他模式的 Turbo RAW 一样，不显像的照片为灰色预览。
 - **不支持 C120 RAW。** 一次实验已能在相机中记录 C120 NEF，但常用转换软件无法打开其 4140 × 2756 的 HE RAW。
 - C15／C30 RAW 连拍期间剩余张数不倒数（与上游相同）。

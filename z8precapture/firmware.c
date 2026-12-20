@@ -1481,8 +1481,6 @@ __attribute__((unused)) static int hn20_skip_main(u64 r) {
 __attribute__((used)) u32 hn21_dev_run(u32 unit,u64 state,u64 r) {
     u8 *q=r?retained(r):0;
     if(q && get32(q+A_SKIP)==SKIP_MARK) return 1;
-    /* HN49 (z8nvme/c20turbo.inc): a C20 photo that Turbo RAW skips; same step, no C-mode record */
-    if(r && LOAD32(0x40A12068ul)==0x39344e48u && ((u32 (*)(u64))0x40A12064ul)(r)) return 1;
     return DEV_RUN(unit,state);
 }
 __asm__(".pushsection .text.hn21stub,\"ax\",%progbits\n"
