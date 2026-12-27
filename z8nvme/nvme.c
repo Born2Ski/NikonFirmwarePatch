@@ -1332,8 +1332,9 @@ static u32 hn_fd_more(void) {
  * (rl_event). Before HN42 starts only the event number is compared; at the half-press (the first real one of the
  * session) an old state is cleared and HN42 may start; at each photo-done (only during a burst) the photo is queued and
  * the release decision / time-limit stop run (the GUI tick does both too). */
+static void rate_half(void);                                   /* HN48 (detrate.inc): saved Detection 60/s */
 static void hn_ev(u32 ev) {
-    if (ev == EV_HALF_ON) { hn_fd_arm(); hn_clear(); hn_start(); }
+    if (ev == EV_HALF_ON) { hn_fd_arm(); hn_clear(); hn_start(); rate_half(); }
     else if (ev == EV_PHOTO_DONE) { hn_fd_photo(); hn_photo(); hn_task(); }
 }
 /* v17.3, HN45: the half-press phase of an HN42 burst looks like C-mode pre-capture (CH20_PRECAPTURE_UI.md).
@@ -1541,6 +1542,20 @@ __asm__(".pushsection .text.hnev,\"ax\",%progbits\n"
 #endif
 #endif /* HN42 */
 
+/* v19: HN46 "Bird model from card" (birdmodel.inc). Its table entries follow C20A's, and its file buffer lies where the
+ * HN36 test log keeps its ring: a log twin needs another buffer first (and more code room: 0x40A12000..0x40A1A000). */
+#if !C20A
+#error "HN46: the table entries at +0x40 follow the C20A ones"
+#endif
+#if RATE_LOG
+#error "HN46: buffer at 0x40A20000 overlaps the HN36 log"
+#endif
+#include "birdmodel.inc"
+#include "detrate.inc"               /* HN48 Detection 60/s */
+#include "zoom.inc"                  /* HN51 Zoomed look */
+#include "grayjpeg.inc"
+#include "c20turbo.inc"              /* HN49 Turbo RAW for C20 */
+
 __asm__(".pushsection .text.entry,\"ax\",%progbits\n"
         ".globl nvme_table\n"
         "nvme_table:\n"
@@ -1567,4 +1582,19 @@ __asm__(".pushsection .text.entry,\"ax\",%progbits\n"
         "  .word 0x41303243\n"           /* +0x38 'C20A' */
 #endif
 #endif
+        "  .word 0\n"                   /* +0x3c free */
+        "  b bird_set\n"                /* +0x40 HN46 bird model row: toggle (w0 = want) -> w0 = state */
+        "  b bird_state\n"              /* +0x44 */
+        "  .word 0x36344e48\n"          /* +0x48 'HN46' */
+        "  b zm_set\n"                  /* +0x4c HN51 Zoomed look row: toggle (w0 = want) -> w0 = state */
+        "  b zm_state\n"                /* +0x50 */
+        "  .word 0x31354e48\n"          /* +0x54 'HN51' */
+        "  b rate_set\n"                /* +0x58 HN48 detection 60/s row: toggle (w0 = want) -> w0 = state */
+        "  b rate_state\n"              /* +0x5c */
+        "  .word 0x38344e48\n"          /* +0x60 'HN48' */
+        "  b ct_skip\n"                 /* +0x64 HN49 Turbo RAW for C20: w0 = 1 if photo x0 = R is a skipped one */
+        "  .word 0x39344e48\n"          /* +0x68 'HN49' */
+        "  .word 0, 0, 0\n"             /* +0x6c..+0x74 not used */
+        "  b ct_file\n"                 /* +0x78 HN55 C20 file written: w0 = C20 / gray / more / held for photo record x0 = M */
+        "  .word 0x35354e48\n"          /* +0x7c 'HN55' */
         ".popsection\n");

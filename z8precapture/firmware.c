@@ -1481,6 +1481,8 @@ __attribute__((unused)) static int hn20_skip_main(u64 r) {
 __attribute__((used)) u32 hn21_dev_run(u32 unit,u64 state,u64 r) {
     u8 *q=r?retained(r):0;
     if(q && get32(q+A_SKIP)==SKIP_MARK) return 1;
+    /* HN49 (z8nvme/c20turbo.inc): a C20 photo that Turbo RAW skips; same step, no C-mode record */
+    if(r && LOAD32(0x40A12068ul)==0x39344e48u && ((u32 (*)(u64))0x40A12064ul)(r)) return 1;
     return DEV_RUN(unit,state);
 }
 __asm__(".pushsection .text.hn21stub,\"ax\",%progbits\n"
@@ -2370,6 +2372,19 @@ static u32 hn_gate_call(u64 J,u32 mode) {
     return LOAD32(HN_TABLE+0x30)==0x32344e48u?((u32 (*)(u64,u32))(HN_TABLE+0x2c))(J,mode):0u;
 }
 #endif
+#if CH_FAST
+/* HN55 (v19.5): C20's files, written by the stock writer, go into the review table too (z8nvme ct_file knows which have gray previews).
+ * Saved as HN33 does: no later photo coming, and the full press over or 1 s since the last save. */
+#define CT_FILE(m) (LOAD32(0x40A1207Cul)==0x35354e48u?((u32 (*)(u64))0x40A12078ul)(m):0u)
+/* id and v (real or gray) are read before the write: afterwards the photo record may already serve the next photo. */
+__attribute__((noinline)) static void rt_c20(u32 id,u32 v) {
+    volatile rp_t *r=rp(); u32 d='A'+(id>>29);
+    if(RT->magic!=RT_MAGIC) rt_load(d);
+    rt_record(RT,id,C15_FPS,!(v&2u));
+    r->dirty++; r->drive=d; v=CT_FILE(0);
+    if(!(v&4u) && (!(v&8u) || now()-r->last_save>=1000000u)) rt_save(d);
+}
+#endif
 /* One writer for the everyday build and the HN36 test log (RATE_LOG: every call logged with its time, z8nvme +0x28). */
 __attribute__((used)) u32 precapture_write_file(u32 op,u32 mode,u64 J) {
     job_t jb; u32 st;
@@ -2389,7 +2404,9 @@ __attribute__((used)) u32 precapture_write_file(u32 op,u32 mode,u64 J) {
 #endif
 #if CH_FAST
         if(op==0 && ch_mode()) {                                            /* HN38 */
-            nvme_mark(1,LOAD32(J)); nvme_mark(9,0); st=ORIG_WRITE(op,mode,J); nvme_mark(2,st); nvme_mark(6,0);
+            u32 id=LOAD32(J),v=CT_FILE(LOAD64(J+8));
+            nvme_mark(1,id); nvme_mark(9,0); st=ORIG_WRITE(op,mode,J); nvme_mark(2,st); nvme_mark(6,0);
+            if(st==0 && v) rt_c20(id,v);
         } else
 #endif
         st=ORIG_WRITE(op,mode,J);
